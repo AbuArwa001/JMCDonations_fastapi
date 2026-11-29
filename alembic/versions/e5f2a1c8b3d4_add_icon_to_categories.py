@@ -17,8 +17,12 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    """Upgrade schema - add icon column to categories table."""
-    op.add_column('categories', sa.Column('icon', sa.String(length=50), nullable=True))
+    """Upgrade schema - add icon column to categories table if not exists."""
+    conn = op.get_bind()
+    inspector = sa.inspect(conn)
+    columns = [c['name'] for c in inspector.get_columns('categories')]
+    if 'icon' not in columns:
+        op.add_column('categories', sa.Column('icon', sa.String(length=50), nullable=True))
 
 
 def downgrade() -> None:
