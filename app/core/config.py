@@ -39,6 +39,14 @@ class Settings(BaseSettings):
     FIREBASE_API_KEY: str = ""
     FIREBASE_SERVICE_ACCOUNT_JSON: str = ""
 
+    SMTP_HOST: str = "mail.jamiamosque.co.ke"
+    SMTP_PORT: int = 465
+    SMTP_USERNAME: str = "support@jamiamosque.co.ke"
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = "support@jamiamosque.co.ke"
+    SMTP_FROM_NAME: str = "Jamia Mosque Committee"
+    AUTH_ACTION_BASE_URL: str = "https://donations.jamiamosque.co.ke/auth/action"
+
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/0"
 
