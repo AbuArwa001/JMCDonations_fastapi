@@ -2,6 +2,7 @@ import uuid
 from typing import Optional, List, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_, delete
+from sqlalchemy.orm import selectinload
 from app.repositories.base import BaseRepository
 from app.models.transactions import Transaction
 
@@ -10,11 +11,15 @@ class TransactionRepository(BaseRepository[Transaction]):
         super().__init__(Transaction, db)
 
     async def get_by_reference(self, ref: str) -> Optional[Transaction]:
-        stmt = select(Transaction).where(Transaction.transaction_reference == ref)
+        stmt = select(Transaction).options(selectinload(Transaction.donation)).where(Transaction.transaction_reference == ref)
         return (await self.db.execute(stmt)).scalars().first()
 
     async def get_by_receipt(self, receipt: str) -> Optional[Transaction]:
-        stmt = select(Transaction).where(Transaction.mpesa_receipt == receipt)
+        stmt = select(Transaction).options(selectinload(Transaction.donation)).where(Transaction.mpesa_receipt == receipt)
+        return (await self.db.execute(stmt)).scalars().first()
+
+    async def get_with_donation(self, tx_id: uuid.UUID) -> Optional[Transaction]:
+        stmt = select(Transaction).options(selectinload(Transaction.donation)).where(Transaction.id == tx_id)
         return (await self.db.execute(stmt)).scalars().first()
 
     async def search(
@@ -23,7 +28,7 @@ class TransactionRepository(BaseRepository[Transaction]):
         search_query: Optional[str] = None, user_id: Optional[uuid.UUID] = None,
         phone_number: Optional[str] = None
     ) -> Tuple[List[Transaction], int]:
-        stmt = select(Transaction)
+        stmt = select(Transaction).options(selectinload(Transaction.donation))
         count_stmt = select(func.count(Transaction.id))
         if user_id:
             user_cond = (Transaction.user_id == user_id)
@@ -53,4 +58,3 @@ class TransactionRepository(BaseRepository[Transaction]):
         stmt = delete(Transaction).where(Transaction.id.in_(ids))
         result = await self.db.execute(stmt)
         return result.rowcount or 0
-

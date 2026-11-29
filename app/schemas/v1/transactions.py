@@ -1,11 +1,8 @@
 import uuid
 from datetime import datetime, timezone
-from typing import Optional, List, Union
-from pydantic import BaseModel, ConfigDict, field_serializer
-from app.schemas.v1.accounts import (
-    BankAccountBase, BankAccountCreate, BankAccountUpdate, BankAccountResponse,
-    TransferCreate, TransferResponse
-)
+from typing import Optional, List, Union, Any
+from pydantic import BaseModel, ConfigDict, field_serializer, model_validator
+from app.schemas.v1.accounts import BankAccountBase, BankAccountCreate, BankAccountUpdate, BankAccountResponse, TransferCreate, TransferResponse
 
 class BulkDeleteTransactionsRequest(BaseModel):
     transaction_ids: List[uuid.UUID]
@@ -47,13 +44,28 @@ class TransactionResponse(TransactionBase):
     donated_at: datetime
     completed_at: Optional[datetime] = None
     user_name: Optional[str] = None
+    campaign_name: Optional[str] = None
+    donation_title: Optional[str] = None
+    donation: Optional[dict] = None
     model_config = ConfigDict(from_attributes=True)
 
     @field_serializer("donated_at", "completed_at", when_used="json")
     def serialize_datetime(self, v: Optional[datetime]) -> Optional[str]:
-        if v is None:
-            return None
+        if v is None: return None
         return v.replace(tzinfo=timezone.utc).isoformat() if v.tzinfo is None else v.isoformat()
+
+    @model_validator(mode="before")
+    @classmethod
+    def populate_donation_details(cls, data: Any) -> Any:
+        if isinstance(data, dict): return data
+        don = getattr(data, "donation", None)
+        title = don.title if don else (getattr(data, "account_name", None) or "General Donation")
+        f = ["id", "donation_id", "amount", "payment_method", "account_name", "account_number",
+             "user_id", "recorded_by_admin_id", "transaction_reference", "payment_status",
+             "mpesa_receipt", "donated_at", "completed_at", "user_name"]
+        d = {k: getattr(data, k, None) for k in f}
+        d.update({"campaign_name": title, "donation_title": title, "donation": {"id": str(don.id), "title": don.title} if don else None})
+        return d
 
 class STKPushRequest(BaseModel):
     phone_number: str
@@ -83,4 +95,3 @@ class FlutterwaveVerifyInput(BaseModel):
     amount: Optional[float] = 0.0
     donation_id: Optional[str] = None
     status: Optional[str] = "successful"
-
