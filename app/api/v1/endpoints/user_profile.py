@@ -5,7 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_db, get_current_active_user
 from app.services.user_service import get_user_response
 from app.models.users import User, UserNotificationState
-from app.schemas.v1.users import UserResponse, UserUpdate, NotificationStateResponse, NotificationStateUpdate
+from app.schemas.v1.users import (
+    UserResponse, UserUpdate, NotificationStateResponse,
+    NotificationStateUpdate, NotificationSyncRequest
+)
 
 router = APIRouter()
 
@@ -32,19 +35,37 @@ async def upload_avatar(file: UploadFile = File(...), current_user: User = Depen
     await db.commit()
     return await get_user_response(db, current_user)
 
+async def _get_or_create_state(db: AsyncSession, user_id: uuid.UUID) -> UserNotificationState:
+    st = await db.get(UserNotificationState, user_id)
+    if not st:
+        st = UserNotificationState(user_id=user_id, deleted_ids=[], read_ids=[])
+        db.add(st)
+    return st
+
 @router.get("/me/notifications", response_model=NotificationStateResponse)
 async def get_user_notifications(current_user: User = Depends(get_current_active_user), db: AsyncSession = Depends(get_db)):
     st = await db.get(UserNotificationState, current_user.id)
     return NotificationStateResponse(deleted_ids=st.deleted_ids if st else [], read_ids=st.read_ids if st else [])
 
-@router.patch("/me/notifications", response_model=NotificationStateResponse)
-async def update_user_notifications(req: NotificationStateUpdate, current_user: User = Depends(get_current_active_user), db: AsyncSession = Depends(get_db)):
-    st = await db.get(UserNotificationState, current_user.id)
-    if not st:
-        st = UserNotificationState(user_id=current_user.id, read_ids=req.notification_ids, deleted_ids=[])
-        db.add(st)
-    else:
-        st.read_ids = list(set((st.read_ids or []) + req.notification_ids))
+@router.post("/me/notifications/sync", response_model=NotificationStateResponse)
+async def sync_notifications(req: NotificationSyncRequest, current_user: User = Depends(get_current_active_user), db: AsyncSession = Depends(get_db)):
+    st = await _get_or_create_state(db, current_user.id)
+    st.deleted_ids = list(set((st.deleted_ids or []) + req.deleted_ids))
+    st.read_ids = list(set((st.read_ids or []) + req.read_ids))
     await db.commit()
-    return NotificationStateResponse(deleted_ids=st.deleted_ids or [], read_ids=st.read_ids or [])
+    return NotificationStateResponse(deleted_ids=st.deleted_ids, read_ids=st.read_ids)
 
+@router.post("/me/notifications/delete", response_model=NotificationStateResponse)
+@router.post("/me/notifications/clear-all", response_model=NotificationStateResponse)
+async def delete_notifications(req: NotificationStateUpdate, current_user: User = Depends(get_current_active_user), db: AsyncSession = Depends(get_db)):
+    st = await _get_or_create_state(db, current_user.id)
+    st.deleted_ids = list(set((st.deleted_ids or []) + req.notification_ids))
+    await db.commit()
+    return NotificationStateResponse(deleted_ids=st.deleted_ids, read_ids=st.read_ids)
+
+@router.post("/me/notifications/read", response_model=NotificationStateResponse)
+async def mark_notifications_read(req: NotificationStateUpdate, current_user: User = Depends(get_current_active_user), db: AsyncSession = Depends(get_db)):
+    st = await _get_or_create_state(db, current_user.id)
+    st.read_ids = list(set((st.read_ids or []) + req.notification_ids))
+    await db.commit()
+    return NotificationStateResponse(deleted_ids=st.deleted_ids, read_ids=st.read_ids)
