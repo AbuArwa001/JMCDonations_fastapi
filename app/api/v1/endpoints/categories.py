@@ -21,7 +21,7 @@ async def create_category(data: CategoryCreate, current_user=Depends(require_per
 
 @router.get("/{id}", response_model=CategoryResponse)
 async def get_category(id: uuid.UUID, db: AsyncSession = Depends(get_db)):
-    cat = await CategoryRepository(db).get_by_id(id)
+    cat = await CategoryRepository(db).get_by_id_with_count(id)
     if not cat:
         raise HTTPException(status_code=404, detail="Category not found")
     return cat
