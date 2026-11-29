@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 class CategoryBase(BaseModel):
     category_name: str
     color: str = "#9D7C3F"
+    icon: Optional[str] = None
 
 class CategoryCreate(CategoryBase):
     pass
@@ -13,6 +14,7 @@ class CategoryCreate(CategoryBase):
 class CategoryUpdate(BaseModel):
     category_name: Optional[str] = None
     color: Optional[str] = None
+    icon: Optional[str] = None
 
 class CategoryResponse(CategoryBase):
     id: uuid.UUID
