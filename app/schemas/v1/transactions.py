@@ -64,7 +64,8 @@ class TransactionResponse(TransactionBase):
              "user_id", "recorded_by_admin_id", "transaction_reference", "payment_status",
              "mpesa_receipt", "donated_at", "completed_at", "user_name"]
         d = {k: getattr(data, k, None) for k in f}
-        d.update({"campaign_name": title, "donation_title": title, "donation": {"id": str(don.id), "title": don.title} if don else None})
+        don_dict = {"id": str(don.id), "title": don.title, "category_id": str(don.category_id) if don.category_id else None} if don else None
+        d.update({"campaign_name": title, "donation_title": title, "donation": don_dict})
         return d
 
 class STKPushRequest(BaseModel):
