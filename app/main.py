@@ -58,7 +58,7 @@ if settings.CORS_ALLOWED_ORIGIN:
 app.include_router(api_v1_router, prefix=settings.API_V1_STR)
 app.include_router(api_v2_router, prefix=settings.API_V2_STR)
 
-for p in ["static/avatars", "static/donations", "FRIDAY_BULETIN"]:
+for p in ["static/avatars", "static/donations", "static/events", "FRIDAY_BULETIN"]:
     Path(p).mkdir(parents=True, exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 app.mount("/static/bulletins", StaticFiles(directory="FRIDAY_BULETIN"), name="static_bulletins")
