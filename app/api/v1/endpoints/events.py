@@ -116,6 +116,9 @@ async def create_event(
         )
     else:
         json_data = await request.json()
+        for img_key in ("cover_image", "guest_photo"):
+            if isinstance(json_data.get(img_key), dict):
+                json_data[img_key] = None
         data = EventCreate(**json_data)
         event = Event(**data.model_dump(), created_by_id=current_user.id if current_user else None)
 
