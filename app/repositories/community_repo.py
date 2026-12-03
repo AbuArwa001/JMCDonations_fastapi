@@ -47,8 +47,8 @@ class CommunityRepository:
             stmt = stmt.where(Event.published.is_(True))
         if upcoming_only:
             stmt = stmt.where(Event.event_date >= date.today())
-        return list((await self.db.execute(stmt.order_by(Event.event_date.asc()))).scalars().all())
-
+        # return list((await self.db.execute(stmt.order_by(Event.event_date.asc()))).scalars().all())
+        return list((await self.db.execute(stmt.order_by(Event.event_date.desc()))).scalars().all())
     async def get_latest_khutba(self) -> Optional[JumaKhutba]:
         stmt = select(JumaKhutba).where(JumaKhutba.published.is_(True)).order_by(JumaKhutba.khutba_date.desc())
         return (await self.db.execute(stmt)).scalars().first()
