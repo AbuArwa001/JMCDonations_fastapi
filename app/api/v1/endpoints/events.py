@@ -97,6 +97,9 @@ async def create_event(
             guest_photo_path = guest_field
 
         cat_id = int(category_id_val) if category_id_val and str(category_id_val).isdigit() else None
+        raw_tags = form.get("tags")
+        tags_list = [t.strip() for t in str(raw_tags or "").split(",") if t.strip()]
+        is_reg_req = str(form.get("is_registration_required") or "false").lower() in ("true", "1", "yes")
 
         event = Event(
             title=str(title),
@@ -111,6 +114,8 @@ async def create_event(
             end_time=et_time,
             cover_image=cover_image_path,
             guest_photo=guest_photo_path,
+            tags=tags_list,
+            is_registration_required=is_reg_req,
             published=str(published_raw).lower() in ("true", "1", "yes"),
             created_by_id=current_user.id if current_user else None
         )
@@ -186,6 +191,10 @@ async def update_event(
                 pass
         if "published" in form:
             e.published = str(form.get("published")).lower() in ("true", "1", "yes")
+        if "is_registration_required" in form:
+            e.is_registration_required = str(form.get("is_registration_required")).lower() in ("true", "1", "yes")
+        if "tags" in form:
+            e.tags = [t.strip() for t in str(form.get("tags") or "").split(",") if t.strip()]
 
         cover_field = form.get("cover_image")
         if cover_field and hasattr(cover_field, "filename") and cover_field.filename:

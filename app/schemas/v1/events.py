@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, date, time
 from typing import Optional, List
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, computed_field
 
 class EventCategoryBase(BaseModel):
     name: str
@@ -31,6 +31,21 @@ class EventImageResponse(EventImageBase):
     event_id: int
     model_config = ConfigDict(from_attributes=True)
 
+class EventRegistrationCreate(BaseModel):
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+
+class EventRegistrationResponse(BaseModel):
+    id: int
+    event_id: int
+    user_id: Optional[uuid.UUID] = None
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
 class EventBase(BaseModel):
     title: str
     category_id: Optional[int] = None
@@ -44,6 +59,8 @@ class EventBase(BaseModel):
     venue_map_link: Optional[str] = None
     guest_name: Optional[str] = None
     guest_photo: Optional[str] = None
+    tags: List[str] = []
+    is_registration_required: bool = False
     published: bool = True
 
 class EventCreate(EventBase):
@@ -62,6 +79,8 @@ class EventUpdate(BaseModel):
     venue_map_link: Optional[str] = None
     guest_name: Optional[str] = None
     guest_photo: Optional[str] = None
+    tags: Optional[List[str]] = None
+    is_registration_required: Optional[bool] = None
     published: Optional[bool] = None
 
 class EventResponse(EventBase):
@@ -69,5 +88,10 @@ class EventResponse(EventBase):
     created_at: datetime
     created_by_id: Optional[uuid.UUID] = None
     gallery_images: List[EventImageResponse] = []
+    registrations: List[EventRegistrationResponse] = []
     model_config = ConfigDict(from_attributes=True)
 
+    @computed_field
+    @property
+    def registrations_count(self) -> int:
+        return len(self.registrations)

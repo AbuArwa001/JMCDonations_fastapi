@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     health, auth, auth_emails, users, user_profile, rbac, saved_donations, donations, categories,
     transactions, mpesa, paypal, accounts, transfers,
-    community, bulletins, events, khutba, duas, quran,
+    community, bulletins, events, event_registrations, khutba, duas, quran,
     prayer_times, zakat, ratings, features, analytics
 )
 
@@ -30,6 +30,7 @@ router.include_router(transfers.router, prefix="/transactions/transfers", tags=[
 router.include_router(community.router, prefix="/community", tags=["community"])
 router.include_router(bulletins.router, prefix="/bulletins", tags=["bulletins"])
 router.include_router(events.router, prefix="/events", tags=["events"])
+router.include_router(event_registrations.router, prefix="/events", tags=["events"])
 router.include_router(khutba.router, prefix="/khutba", tags=["khutba"])
 router.include_router(duas.router, prefix="/duas", tags=["duas"])
 router.include_router(quran.router, prefix="/quran", tags=["quran"])
