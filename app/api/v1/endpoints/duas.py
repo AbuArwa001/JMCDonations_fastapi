@@ -61,12 +61,13 @@ async def delete_dua_category(id: int, current_user=Depends(require_permission("
 
 @router.get("/", response_model=List[DuaResponse])
 @router.get("", response_model=List[DuaResponse])
-async def list_duas(category_id: Optional[int] = None, published_only: bool = False, db: AsyncSession = Depends(get_db)):
+async def list_duas(category_id: Optional[int] = None, category: Optional[int] = None, published_only: bool = False, db: AsyncSession = Depends(get_db)):
     stmt = select(Dua)
     if published_only:
         stmt = stmt.where(Dua.published.is_(True))
-    if category_id:
-        stmt = stmt.where(Dua.category_id == category_id)
+    effective_cat = category_id or category
+    if effective_cat:
+        stmt = stmt.where(Dua.category_id == effective_cat)
     return list((await db.execute(stmt.order_by(Dua.display_order))).scalars().all())
 
 @router.post("/", response_model=DuaResponse, status_code=status.HTTP_201_CREATED)
