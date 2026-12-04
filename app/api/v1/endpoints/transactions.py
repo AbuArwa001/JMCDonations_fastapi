@@ -59,9 +59,24 @@ async def list_my_transactions(skip: int = Query(0, ge=0), limit: int = Query(50
 
 @router.get("/", response_model=List[TransactionResponse])
 @router.get("", response_model=List[TransactionResponse], include_in_schema=False)
-async def list_transactions(skip: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100), search: Optional[str] = None, mine: Optional[bool] = Query(None), user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def list_transactions(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
+    search: Optional[str] = None,
+    donation_id: Optional[uuid.UUID] = Query(None),
+    payment_status: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query(None, alias="status"),
+    payment_method: Optional[str] = Query(None),
+    mine: Optional[bool] = Query(None),
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     uid = user.id if (mine or not user.is_admin) else None
-    items, _ = await TransactionRepository(db).search(skip=skip, limit=limit, search_query=search, user_id=uid)
+    st = payment_status or status_filter
+    items, _ = await TransactionRepository(db).search(
+        skip=skip, limit=limit, donation_id=donation_id,
+        status=st, payment_method=payment_method, search_query=search, user_id=uid,
+    )
     return items
 
 @router.post("/verify-cash/{id}", response_model=TransactionResponse)
