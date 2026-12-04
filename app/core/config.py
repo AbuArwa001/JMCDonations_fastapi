@@ -33,8 +33,8 @@ class Settings(BaseSettings):
 
     AWS_ACCESS_KEY_ID: str = ""
     AWS_SECRET_ACCESS_KEY: str = ""
-    AWS_S3_REGION_NAME: str = "us-east-1"
-    AWS_STORAGE_BUCKET_NAME: str = "jmcdonations"
+    AWS_S3_REGION_NAME: str = Field(default="us-east-1", validation_alias=AliasChoices("AWS_S3_REGION_NAME", "AWS_REGION"))
+    AWS_STORAGE_BUCKET_NAME: str = Field(default="jmcdonations", validation_alias=AliasChoices("AWS_STORAGE_BUCKET_NAME", "AWS_BUCKET", "AWS_S3_BUCKET_NAME"))
 
     FIREBASE_API_KEY: str = ""
     FIREBASE_SERVICE_ACCOUNT_JSON: str = ""

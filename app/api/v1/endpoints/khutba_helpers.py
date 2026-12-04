@@ -1,15 +1,15 @@
-import os
-import shutil
-import uuid
 from datetime import date, time
-from pathlib import Path
 from typing import Optional
+from fastapi import HTTPException
+from app.services.aws import upload_uploadfile_to_s3
+
 
 def parse_date(date_str: Optional[str]) -> date:
     try:
         return date.fromisoformat(str(date_str)) if date_str else date.today()
     except Exception:
         return date.today()
+
 
 def parse_time(time_str: Optional[str]) -> time:
     try:
@@ -20,20 +20,21 @@ def parse_time(time_str: Optional[str]) -> time:
         pass
     return time(13, 0)
 
+
 def save_khutba_photo(photo_field) -> Optional[str]:
     if not photo_field:
         return None
     if hasattr(photo_field, "filename") and photo_field.filename:
-        ext = os.path.splitext(photo_field.filename or "")[1] or ".jpg"
-        img_name = f"imam_{uuid.uuid4().hex[:10]}{ext}"
-        dest = Path("static/khutba") / img_name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        with open(dest, "wb") as buf:
-            shutil.copyfileobj(photo_field.file, buf)
-        return f"/static/khutba/{img_name}"
-    elif isinstance(photo_field, str) and photo_field:
+        try:
+            return upload_uploadfile_to_s3(
+                photo_field, folder="khutba", prefix="imam", ext_fallback=".jpg", content_type_fallback="image/jpeg"
+            )
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to upload khutba photo to S3: {e}")
+    if isinstance(photo_field, str) and photo_field:
         return photo_field
     return None
+
 
 def make_full_image_url(url: Optional[str]) -> Optional[str]:
     if not url:

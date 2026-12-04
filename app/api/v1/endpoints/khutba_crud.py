@@ -7,6 +7,7 @@ from app.models.khutba import JumaKhutba
 from app.schemas.v1.khutba import JumaKhutbaResponse, JumaKhutbaCreate, JumaKhutbaUpdate
 from app.api.v1.endpoints.khutba_helpers import parse_date, parse_time, save_khutba_photo
 from app.api.v1.endpoints.khutba_notify import auto_notify_khutba
+from app.services.aws import delete_s3_url
 
 router = APIRouter()
 
@@ -91,6 +92,7 @@ async def delete_khutba(id: int, current_user=Depends(require_permission("khutba
     k = await db.get(JumaKhutba, id)
     if not k:
         raise HTTPException(status_code=404, detail="Khutba not found")
+    delete_s3_url(k.imam_photo)
     await db.delete(k)
     await db.commit()
     return None

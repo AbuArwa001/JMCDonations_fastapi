@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_db, require_permission
 from app.models.bulletins import FridayBulletin
+from app.api.v1.endpoints.khutba_helpers import make_full_image_url
 from app.services.notification_dispatcher import dispatch_broadcast
 
 router = APIRouter()
@@ -10,7 +11,7 @@ async def auto_notify_bulletin(db: AsyncSession, b: FridayBulletin):
     try:
         title = f"New Friday Bulletin: {b.title}"
         body = f"Issue #{b.issue_number or ''} is now available to read."
-        cover = f"https://donations-api.jamiamosque.co.ke{b.cover_image_path}" if b.cover_image_path else None
+        cover = make_full_image_url(b.cover_image_path)
         await dispatch_broadcast(
             db=db,
             title=title,
@@ -36,7 +37,7 @@ async def notify_bulletin(
 
     title = f"New Friday Bulletin: {b.title}"
     body = f"Issue #{b.issue_number or ''} is now available to read."
-    cover = f"https://donations-api.jamiamosque.co.ke{b.cover_image_path}" if b.cover_image_path else None
+    cover = make_full_image_url(b.cover_image_path)
 
     count = await dispatch_broadcast(
         db=db,
