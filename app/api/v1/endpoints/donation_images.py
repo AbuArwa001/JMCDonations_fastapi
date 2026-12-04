@@ -1,16 +1,11 @@
-import re
-from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_db, require_permission
 from app.repositories.donation_repo import DonationRepository
-from app.services.aws import upload_uploadfile_to_s3, delete_s3_url
+from app.services.aws import upload_uploadfile_to_key, delete_s3_url
+from app.services.s3_paths import donation_gallery_key
 
 router = APIRouter()
-
-
-def _safe_title(title: str) -> str:
-    return re.sub(r"[^a-zA-Z0-9_-]+", "_", (title or "campaign").strip()).strip("_")[:60] or "campaign"
 
 
 @router.post("/{id_or_slug}/images")
@@ -37,15 +32,12 @@ async def upload_donation_images(
     if not uploads:
         raise HTTPException(status_code=400, detail="No image files provided")
 
-    folder = f"donations_gallery/{_safe_title(d.title)}"
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
     existing = list(d.image_urls or [])
     added = []
-    for idx, f in enumerate(uploads):
+    for f in uploads:
         try:
-            url = upload_uploadfile_to_s3(
-                f, folder=folder, prefix=f"{ts}_{idx}", ext_fallback=".jpg", content_type_fallback="image/jpeg"
-            )
+            s3_key = donation_gallery_key(d.title, d.id, f.filename)
+            url = upload_uploadfile_to_key(f, s3_key, content_type_fallback="image/png")
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to upload image to S3: {e}")
         existing.append(url)
@@ -68,8 +60,7 @@ async def delete_donation_image(
     if not d:
         raise HTTPException(status_code=404, detail="Donation campaign not found")
 
-    urls = [u for u in (d.image_urls or []) if u != image_url]
-    d.image_urls = urls
+    d.image_urls = [u for u in (d.image_urls or []) if u != image_url]
     delete_s3_url(image_url)
     await db.commit()
     return {"donation_id": str(d.id), "image_urls": d.image_urls}

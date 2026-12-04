@@ -2,7 +2,8 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_db, get_current_active_user
-from app.services.aws import upload_uploadfile_to_s3, delete_s3_url
+from app.services.aws import upload_uploadfile_to_key, delete_s3_url
+from app.services.s3_paths import user_avatar_key
 from app.services.user_service import get_user_response
 from app.models.users import User, UserNotificationState
 from app.schemas.v1.users import (
@@ -30,9 +31,8 @@ async def update_current_user_profile(user_in: UserUpdate, current_user: User = 
 async def upload_avatar(file: UploadFile = File(...), current_user: User = Depends(get_current_active_user), db: AsyncSession = Depends(get_db)):
     old_url = current_user.profile_image_url
     try:
-        avatar_url = upload_uploadfile_to_s3(
-            file, folder="avatars", prefix=str(current_user.id), ext_fallback=".png", content_type_fallback="image/png"
-        )
+        key = user_avatar_key(current_user.email, current_user.id, file.filename or "profile_photo.png")
+        avatar_url = upload_uploadfile_to_key(file, key, content_type_fallback="image/png")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to upload avatar to S3: {e}")
     current_user.profile_image_url = avatar_url

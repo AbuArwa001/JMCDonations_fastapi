@@ -1,7 +1,8 @@
 from datetime import date, time
 from typing import Optional
 from fastapi import HTTPException
-from app.services.aws import upload_uploadfile_to_s3
+from app.services.aws import upload_uploadfile_to_key
+from app.services.s3_paths import khutba_imam_key
 
 
 def parse_date(date_str: Optional[str]) -> date:
@@ -26,9 +27,8 @@ def save_khutba_photo(photo_field) -> Optional[str]:
         return None
     if hasattr(photo_field, "filename") and photo_field.filename:
         try:
-            return upload_uploadfile_to_s3(
-                photo_field, folder="khutba", prefix="imam", ext_fallback=".jpg", content_type_fallback="image/jpeg"
-            )
+            key = khutba_imam_key(photo_field.filename)
+            return upload_uploadfile_to_key(photo_field, key, content_type_fallback="image/png")
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to upload khutba photo to S3: {e}")
     if isinstance(photo_field, str) and photo_field:

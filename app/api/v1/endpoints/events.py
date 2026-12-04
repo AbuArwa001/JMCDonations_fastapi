@@ -6,7 +6,7 @@ from app.api.deps import get_db, require_permission
 from app.repositories.community_repo import CommunityRepository
 from app.models.events import Event, EventCategory
 from app.schemas.v1.events import EventResponse, EventCreate, EventUpdate, EventCategoryResponse
-from app.api.v1.endpoints.event_helpers import build_event_from_form, apply_event_form_update
+from app.api.v1.endpoints.event_helpers import build_event_from_form, apply_event_form_update, attach_event_media
 from app.services.aws import delete_s3_url
 from app.services.notification_dispatcher import dispatch_broadcast
 
@@ -28,14 +28,18 @@ async def list_events(upcoming_only: bool = False, db: AsyncSession = Depends(ge
 async def create_event(request: Request, current_user=Depends(require_permission("events.manage")), db: AsyncSession = Depends(get_db)):
     uid = current_user.id if current_user else None
     if "multipart/form-data" in request.headers.get("content-type", ""):
-        event = build_event_from_form(await request.form(), uid)
+        form = await request.form()
+        event = build_event_from_form(form, uid)
+        db.add(event)
+        await db.flush()
+        attach_event_media(event, form)
     else:
         json_data = await request.json()
         for k in ("cover_image", "guest_photo"):
             if isinstance(json_data.get(k), dict):
                 json_data[k] = None
         event = Event(**EventCreate(**json_data).model_dump(), created_by_id=uid)
-    db.add(event)
+        db.add(event)
     await db.commit()
     await db.refresh(event)
     return event

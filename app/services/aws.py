@@ -1,7 +1,4 @@
 import mimetypes
-import os
-import re
-import uuid
 from typing import Optional
 from urllib.parse import urlparse
 import boto3
@@ -17,13 +14,6 @@ def get_s3_client():
         aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
         region_name=settings.AWS_S3_REGION_NAME,
     )
-
-
-def _safe_filename(name: str, ext_fallback: str) -> str:
-    base, ext = os.path.splitext(os.path.basename(name or ""))
-    clean_base = re.sub(r"[^a-zA-Z0-9._-]+", "_", base).strip("_")[:60] or "file"
-    clean_ext = re.sub(r"[^a-zA-Z0-9.]", "", ext) or ext_fallback
-    return f"{clean_base}{clean_ext}"
 
 
 def upload_file_to_s3(file_obj, object_name: str, content_type: Optional[str] = None) -> str:
@@ -44,22 +34,15 @@ def upload_file_to_s3(file_obj, object_name: str, content_type: Optional[str] = 
     return f"https://{bucket}.s3.amazonaws.com/{object_name}"
 
 
-def upload_uploadfile_to_s3(
+def upload_uploadfile_to_key(
     upload,
-    folder: str,
-    prefix: str = "",
-    ext_fallback: str = ".jpg",
+    object_name: str,
     content_type_fallback: Optional[str] = None,
 ) -> str:
-    """Uploads a FastAPI/Starlette UploadFile directly to S3 under <folder>/."""
-    raw_name = getattr(upload, "filename", "") or ""
-    safe_name = _safe_filename(raw_name, ext_fallback)
-    uid = uuid.uuid4().hex[:12]
-    stem = f"{prefix}_{uid}_{safe_name}" if prefix else f"{uid}_{safe_name}"
-    object_name = f"{folder.strip('/')}/{stem}" if folder else stem
+    """Uploads a FastAPI/Starlette UploadFile directly to an exact S3 object key."""
     ctype = (
         getattr(upload, "content_type", None)
-        or mimetypes.guess_type(safe_name)[0]
+        or mimetypes.guess_type(object_name)[0]
         or content_type_fallback
     )
     return upload_file_to_s3(upload.file, object_name, content_type=ctype)

@@ -1,7 +1,7 @@
-"""Upload existing local media files to AWS S3 and rewrite DB paths to S3 URLs.
+"""Upload existing local media files to AWS S3 using the exact bucket structure.
 Usage: python scripts/migrate_local_media_to_s3.py [--dry-run] [--delete-local]
 """
-import argparse, asyncio, mimetypes, os, re, sys
+import argparse, asyncio, mimetypes, os, sys
 from pathlib import Path
 from sqlalchemy import select
 
@@ -14,79 +14,79 @@ from app.models.events import Event, EventImage
 from app.models.khutba import JumaKhutba
 from app.models.users import User
 from app.services.aws import upload_file_to_s3
+from app.services.s3_paths import (
+    bulletin_pdf_key, bulletin_thumbnail_key, donation_gallery_key,
+    event_cover_key, event_gallery_key, event_guest_key, khutba_imam_key, user_avatar_key,
+)
 
 
 def resolve_local(url: str) -> Path | None:
     if not url or url.startswith(("http://", "https://")):
         return None
     rel = url.lstrip("/")
-    candidates = [Path(rel)]
+    cands = [Path(rel)]
     if rel.startswith("static/bulletins/"):
-        candidates.insert(0, Path("FRIDAY_BULETIN") / rel.removeprefix("static/bulletins/"))
-    return next((p for p in candidates if p.is_file()), None)
+        cands.insert(0, Path("FRIDAY_BULETIN") / rel.removeprefix("static/bulletins/"))
+    return next((p for p in cands if p.is_file()), None)
 
 
-def upload_one(path: Path, folder: str, dry_run: bool) -> str:
-    key = f"{folder.strip('/')}/{path.name}"
+def upload_key(path: Path, key: str, dry_run: bool) -> str:
     if dry_run:
         print(f"  [DRY-RUN] {path} -> s3://{key}")
         return f"DRY_RUN://{key}"
-    ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    ctype = mimetypes.guess_type(key)[0] or "application/octet-stream"
     with open(path, "rb") as f:
         url = upload_file_to_s3(f, key, content_type=ctype)
     print(f"  [UPLOADED] {path} -> {url}")
     return url
 
 
-async def migrate_field(db, model, field: str, folder: str, dry_run: bool, to_delete: list[Path]) -> int:
-    count = 0
-    for row in (await db.execute(select(model))).scalars().all():
-        val = getattr(row, field, None)
-        if not val or str(val).startswith(("http://", "https://")):
-            continue
-        local = resolve_local(str(val))
-        if not local:
-            print(f"  [MISSING] {model.__name__}#{row.id}.{field}: {val}")
-            continue
-        new_url = upload_one(local, folder, dry_run)
-        if not dry_run:
-            setattr(row, field, new_url)
-            to_delete.append(local)
-        count += 1
-    return count
-
-
-async def migrate_donations(db, dry_run: bool, to_delete: list[Path]) -> int:
-    count = 0
-    for d in (await db.execute(select(Donation))).scalars().all():
-        safe = re.sub(r"[^a-zA-Z0-9_-]+", "_", (d.title or "campaign")).strip("_")[:60] or "campaign"
-        changed, updated = False, []
-        for u in list(d.image_urls or []):
-            local = resolve_local(str(u))
-            if local:
-                new_url = upload_one(local, f"donations_gallery/{safe}", dry_run)
-                updated.append(u if dry_run else new_url)
-                if not dry_run:
-                    to_delete.append(local)
-                    changed = True
-                count += 1
-            else:
-                updated.append(u)
-        if changed:
-            d.image_urls = updated
-    return count
+def move_attr(row, attr: str, key_fn, dry_run: bool, to_delete: list[Path]) -> int:
+    val = getattr(row, attr, None)
+    local = resolve_local(str(val or ""))
+    if not local:
+        return 0
+    url = upload_key(local, key_fn(local.name), dry_run)
+    if not dry_run:
+        setattr(row, attr, url)
+        to_delete.append(local)
+    return 1
 
 
 async def main(dry_run: bool, delete_local: bool):
     to_delete: list[Path] = []
-    targets = [
-        (FridayBulletin, "pdf_path", "bulletins"), (FridayBulletin, "cover_image_path", "bulletins"),
-        (Event, "cover_image", "events"), (Event, "guest_photo", "events"),
-        (EventImage, "image", "events"), (JumaKhutba, "imam_photo", "khutba"), (User, "profile_image_url", "avatars"),
-    ]
+    total = 0
     async with AsyncSessionLocal() as db:
-        total = sum([await migrate_field(db, m, f, fld, dry_run, to_delete) for m, f, fld in targets])
-        total += await migrate_donations(db, dry_run, to_delete)
+        for b in (await db.execute(select(FridayBulletin))).scalars().all():
+            total += move_attr(b, "pdf_path", lambda n, b=b: bulletin_pdf_key(b.issue_number, n, b.id), dry_run, to_delete)
+            total += move_attr(b, "cover_image_path", lambda n, b=b: bulletin_thumbnail_key(b.issue_number, n, b.id), dry_run, to_delete)
+        ev_map = {e.id: e for e in (await db.execute(select(Event))).scalars().all()}
+        for e in ev_map.values():
+            total += move_attr(e, "cover_image", lambda n, e=e: event_cover_key(e.title, e.id, n), dry_run, to_delete)
+            total += move_attr(e, "guest_photo", lambda n, e=e: event_guest_key(e.title, e.id, n), dry_run, to_delete)
+        for img in (await db.execute(select(EventImage))).scalars().all():
+            ev = ev_map.get(img.event_id)
+            if ev:
+                total += move_attr(img, "image", lambda n, ev=ev: event_gallery_key(ev.title, ev.id, n), dry_run, to_delete)
+        for k in (await db.execute(select(JumaKhutba))).scalars().all():
+            total += move_attr(k, "imam_photo", khutba_imam_key, dry_run, to_delete)
+        for u in (await db.execute(select(User))).scalars().all():
+            total += move_attr(u, "profile_image_url", lambda n, u=u: user_avatar_key(u.email, u.id, n), dry_run, to_delete)
+        for d in (await db.execute(select(Donation))).scalars().all():
+            changed, updated = False, []
+            for u_url in list(d.image_urls or []):
+                local = resolve_local(str(u_url))
+                if local:
+                    new_u = upload_key(local, donation_gallery_key(d.title, d.id, local.name), dry_run)
+                    updated.append(u_url if dry_run else new_u)
+                    if not dry_run:
+                        to_delete.append(local)
+                        changed = True
+                    total += 1
+                else:
+                    updated.append(u_url)
+            if changed:
+                d.image_urls = updated
         if not dry_run:
             await db.commit()
             if delete_local:

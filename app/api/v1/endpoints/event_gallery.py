@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_db, require_permission
-from app.models.events import EventImage
-from app.services.aws import upload_uploadfile_to_s3, delete_s3_url
+from app.models.events import Event, EventImage
+from app.services.aws import upload_uploadfile_to_key, delete_s3_url
+from app.services.s3_paths import event_gallery_key
 
 router = APIRouter()
 
@@ -21,14 +22,17 @@ async def upload_event_image(
     if not event_id or not image_file or not hasattr(image_file, "filename"):
         raise HTTPException(status_code=400, detail="event_id and image file required")
 
+    event = await db.get(Event, int(event_id))
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+
     try:
-        img_url = upload_uploadfile_to_s3(
-            image_file, folder="events", prefix="gallery", ext_fallback=".jpg", content_type_fallback="image/jpeg"
-        )
+        key = event_gallery_key(event.title, event.id, image_file.filename)
+        img_url = upload_uploadfile_to_key(image_file, key, content_type_fallback="image/jpeg")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to upload gallery image to S3: {e}")
 
-    ev_img = EventImage(event_id=int(event_id), image=img_url, caption=str(caption) if caption else None)
+    ev_img = EventImage(event_id=event.id, image=img_url, caption=str(caption) if caption else None)
     db.add(ev_img)
     await db.commit()
     await db.refresh(ev_img)

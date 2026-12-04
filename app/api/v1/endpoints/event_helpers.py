@@ -2,7 +2,8 @@ from datetime import date, time
 from typing import Optional
 from fastapi import HTTPException
 from app.models.events import Event
-from app.services.aws import upload_uploadfile_to_s3
+from app.services.aws import upload_uploadfile_to_key
+from app.services.s3_paths import event_cover_key, event_guest_key
 
 
 def parse_event_date(raw) -> date:
@@ -22,29 +23,32 @@ def parse_event_time(raw, fallback: Optional[time] = None) -> Optional[time]:
         return fallback
 
 
-def upload_event_asset(field, prefix: str) -> Optional[str]:
-    if not field:
-        return None
-    if hasattr(field, "filename") and field.filename:
-        try:
-            return upload_uploadfile_to_s3(
-                field, folder="events", prefix=prefix, ext_fallback=".jpg", content_type_fallback="image/jpeg"
-            )
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to upload {prefix} image to S3: {e}")
-    if isinstance(field, str) and field:
-        return field
-    return None
-
-
 def _to_bool(val, default: bool = False) -> bool:
-    if val is None:
-        return default
-    return str(val).lower() in ("true", "1", "yes")
+    return default if val is None else str(val).lower() in ("true", "1", "yes")
 
 
 def _parse_tags(raw) -> list:
     return [t.strip() for t in str(raw or "").split(",") if t.strip()]
+
+
+def attach_event_media(e: Event, form) -> None:
+    cov = form.get("cover_image")
+    if cov and hasattr(cov, "filename") and cov.filename:
+        try:
+            e.cover_image = upload_uploadfile_to_key(cov, event_cover_key(e.title, e.id, cov.filename), "image/jpeg")
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Failed to upload cover image to S3: {exc}")
+    elif isinstance(cov, str) and cov:
+        e.cover_image = cov
+
+    gst = form.get("guest_photo")
+    if gst and hasattr(gst, "filename") and gst.filename:
+        try:
+            e.guest_photo = upload_uploadfile_to_key(gst, event_guest_key(e.title, e.id, gst.filename), "image/jpeg")
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Failed to upload guest photo to S3: {exc}")
+    elif isinstance(gst, str) and gst:
+        e.guest_photo = gst
 
 
 def build_event_from_form(form, created_by_id) -> Event:
@@ -63,8 +67,6 @@ def build_event_from_form(form, created_by_id) -> Event:
         event_date=parse_event_date(ev_date_raw),
         start_time=parse_event_time(st_raw, time(9, 0)),
         end_time=parse_event_time(form.get("end_time"), None),
-        cover_image=upload_event_asset(form.get("cover_image"), "cover"),
-        guest_photo=upload_event_asset(form.get("guest_photo"), "guest"),
         tags=_parse_tags(form.get("tags")),
         is_registration_required=_to_bool(form.get("is_registration_required"), False),
         published=_to_bool(form.get("published"), True),
@@ -91,9 +93,4 @@ def apply_event_form_update(e: Event, form) -> None:
         e.is_registration_required = _to_bool(form.get("is_registration_required"), e.is_registration_required)
     if "tags" in form:
         e.tags = _parse_tags(form.get("tags"))
-    cov = upload_event_asset(form.get("cover_image"), "cover")
-    if cov:
-        e.cover_image = cov
-    gst = upload_event_asset(form.get("guest_photo"), "guest")
-    if gst:
-        e.guest_photo = gst
+    attach_event_media(e, form)
