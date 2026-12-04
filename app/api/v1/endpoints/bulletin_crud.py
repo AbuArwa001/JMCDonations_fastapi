@@ -21,12 +21,13 @@ async def list_bulletins(db: AsyncSession = Depends(get_db)):
 def _save_file(upload, prefix: str, ext_fallback: str) -> str:
     ext = os.path.splitext(getattr(upload, "filename", "") or "")[1] or ext_fallback
     fname = f"{prefix}_{uuid.uuid4().hex[:10]}{ext}"
-    dest = Path("static/bulletins") / fname
+    dest = Path("FRIDAY_BULETIN") / fname
     dest.parent.mkdir(parents=True, exist_ok=True)
     with open(dest, "wb") as buf:
         shutil.copyfileobj(upload.file, buf)
     return f"/static/bulletins/{fname}"
 
+@router.post("", response_model=FridayBulletinResponse, status_code=status.HTTP_201_CREATED)
 @router.post("/", response_model=FridayBulletinResponse, status_code=status.HTTP_201_CREATED)
 async def create_bulletin(
     request: Request,
