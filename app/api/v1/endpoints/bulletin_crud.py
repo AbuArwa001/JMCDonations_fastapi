@@ -25,7 +25,6 @@ def _upload_key(upload, key: str, ctype_fallback: str) -> str:
         raise HTTPException(status_code=500, detail=f"Failed to upload file to S3: {e}")
 
 
-@router.post("", response_model=FridayBulletinResponse, status_code=status.HTTP_201_CREATED)
 @router.post("/", response_model=FridayBulletinResponse, status_code=status.HTTP_201_CREATED)
 async def create_bulletin(
     request: Request,
