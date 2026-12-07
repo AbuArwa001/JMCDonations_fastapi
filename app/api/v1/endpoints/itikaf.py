@@ -1,11 +1,11 @@
 import uuid
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user, get_db, get_optional_current_user, require_permission
 from app.models.core_config import AppFeature
-from app.models.itikaf import ItikafRegistration
+from app.models.itikaf import ItikafRegistration, ItikafSeason
 from app.schemas.v1.itikaf import ItikafRegistrationResponse, ItikafStatusUpdate
 from app.services.aws import delete_s3_url, upload_uploadfile_to_key
 from app.services.s3_paths import itikaf_id_doc_key, itikaf_passport_key
@@ -29,11 +29,23 @@ async def register_itikaf(request: Request, user=Depends(get_optional_current_us
         raise HTTPException(status_code=400, detail="Passport-size photo is required.")
     if not id_doc or not hasattr(id_doc, "filename") or not id_doc.filename:
         raise HTTPException(status_code=400, detail="Copy of ID/Passport is required.")
-    season = str(form.get("season_label") or "1447/2026").strip()
+    season_id_raw = form.get("season_id")
+    season_obj = await db.get(ItikafSeason, int(season_id_raw)) if season_id_raw and str(season_id_raw).isdigit() else None
+    if not season_obj and form.get("season_label"):
+        season_obj = (await db.execute(select(ItikafSeason).where(ItikafSeason.season_label == str(form.get("season_label")).strip()))).scalars().first()
+    if season_obj:
+        if not season_obj.is_open:
+            raise HTTPException(status_code=403, detail=f"Registration for {season_obj.title} is closed.")
+        if season_obj.max_capacity:
+            cur = (await db.execute(select(func.count(ItikafRegistration.id)).where(ItikafRegistration.season_label == season_obj.season_label))).scalar() or 0
+            if cur >= season_obj.max_capacity:
+                raise HTTPException(status_code=400, detail=f"{season_obj.title} has reached full capacity.")
+    season = season_obj.season_label if season_obj else str(form.get("season_label") or "1447/2026").strip()
+    hijri_tag = (season_obj.hijri_year if season_obj else season.split("/")[0])[:6]
     medical = str(form.get("medical_condition") or "None").strip() or "None"
     reg = ItikafRegistration(
-        registration_code=f"ITK-1447-{uuid.uuid4().hex[:5].upper()}", season_label=season,
-        user_id=user.id if user else None, medical_condition=medical,
+        registration_code=f"ITK-{hijri_tag}-{uuid.uuid4().hex[:5].upper()}", season_id=season_obj.id if season_obj else None,
+        season_label=season, user_id=user.id if user else None, medical_condition=medical,
         passport_photo_url="", id_document_url="", status="Pending", **vals,
     )
     db.add(reg)

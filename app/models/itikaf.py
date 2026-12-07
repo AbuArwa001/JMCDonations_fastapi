@@ -1,9 +1,25 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
-from sqlalchemy import String, Text, DateTime, ForeignKey
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base
+
+
+class ItikafSeason(Base):
+    __tablename__ = "itikaf_seasons"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(160))
+    season_label: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    hijri_year: Mapped[str] = mapped_column(String(16))
+    gregorian_year: Mapped[int] = mapped_column(Integer)
+    start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    max_capacity: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_open: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
 class ItikafRegistration(Base):
@@ -11,6 +27,7 @@ class ItikafRegistration(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     registration_code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    season_id: Mapped[Optional[int]] = mapped_column(ForeignKey("itikaf_seasons.id", ondelete="SET NULL"), nullable=True, index=True)
     season_label: Mapped[str] = mapped_column(String(32), default="1447/2026", index=True)
     user_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
 
