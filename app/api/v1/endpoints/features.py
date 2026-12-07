@@ -8,9 +8,36 @@ from app.schemas.v1.core_config import AppFeatureResponse, AppFeatureCreate, App
 
 router = APIRouter()
 
+DEFAULT_FEATURES = [
+    (
+        "itikaf_connect",
+        True,
+        "Itikaf Connect registration widget (https://docs.google.com/forms/d/1Kyen9zxCtINk0dcuvFJG1XZRMxUXRGpXX_C_AKw4dN0/viewform)",
+    ),
+    (
+        "friday_bulletin",
+        True,
+        "Show Friday Bulletin quick-access widget on the mobile app home screen",
+    ),
+]
+
+
+async def _ensure_default_features(db: AsyncSession) -> None:
+    repo = FeatureRepository(db)
+    added = False
+    for name, is_active, desc in DEFAULT_FEATURES:
+        if not await repo.get_by_name(name):
+            db.add(AppFeature(name=name, is_active=is_active, description=desc))
+            added = True
+    if added:
+        await db.commit()
+
+
 @router.get("/", response_model=List[AppFeatureResponse])
 async def list_features(db: AsyncSession = Depends(get_db)):
+    await _ensure_default_features(db)
     return await FeatureRepository(db).list_all()
+
 
 @router.post("/", response_model=AppFeatureResponse, status_code=status.HTTP_201_CREATED)
 async def create_feature(data: AppFeatureCreate, current_user=Depends(require_permission("features.manage")), db: AsyncSession = Depends(get_db)):
@@ -21,6 +48,7 @@ async def create_feature(data: AppFeatureCreate, current_user=Depends(require_pe
     created = await repo.create(f)
     await db.commit()
     return created
+
 
 @router.put("/{id}", response_model=AppFeatureResponse)
 @router.put("/{id}/", response_model=AppFeatureResponse)
@@ -34,4 +62,3 @@ async def update_feature(id: int, data: AppFeatureUpdate, current_user=Depends(r
         setattr(f, k, v)
     await db.commit()
     return f
-
