@@ -73,7 +73,7 @@ def user_avatar_key(email: str | None, user_id, filename: str) -> str:
 
 
 def itikaf_folder(season: str, full_name: str, reg_id) -> str:
-    s = slugify(season, 20, "1447_2026")
+    s = slugify(season, 20, "1448_2027")
     return f"itikaf/{s}/{slugify(full_name, 36, 'applicant')}_{short_id(reg_id)}"
 
 
