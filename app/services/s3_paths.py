@@ -70,3 +70,16 @@ def user_avatar_key(email: str | None, user_id, filename: str) -> str:
     safe_email = re.sub(r"[^a-zA-Z0-9@._+-]+", "_", (email or "").strip().lower())
     folder = safe_email or str(user_id)
     return f"{folder}/profile_photo{file_ext(filename, '.png')}"
+
+
+def itikaf_folder(season: str, full_name: str, reg_id) -> str:
+    s = slugify(season, 20, "1447_2026")
+    return f"itikaf/{s}/{slugify(full_name, 36, 'applicant')}_{short_id(reg_id)}"
+
+
+def itikaf_passport_key(season: str, full_name: str, reg_id, filename: str) -> str:
+    return f"{itikaf_folder(season, full_name, reg_id)}/passport_photo{file_ext(filename, '.jpg')}"
+
+
+def itikaf_id_doc_key(season: str, full_name: str, reg_id, filename: str) -> str:
+    return f"{itikaf_folder(season, full_name, reg_id)}/id_document{file_ext(filename, '.jpg')}"

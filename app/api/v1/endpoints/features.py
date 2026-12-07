@@ -12,7 +12,7 @@ DEFAULT_FEATURES = [
     (
         "itikaf_connect",
         True,
-        "Itikaf Connect registration widget (https://docs.google.com/forms/d/1Kyen9zxCtINk0dcuvFJG1XZRMxUXRGpXX_C_AKw4dN0/viewform)",
+        "Enable native Itikaf Connect registration widget & digital pass in the mobile app",
     ),
     (
         "friday_bulletin",
