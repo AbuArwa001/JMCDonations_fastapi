@@ -17,6 +17,7 @@ class ItikafSeason(Base):
     start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     max_capacity: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    max_per_user: Mapped[int] = mapped_column(Integer, default=3)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     is_open: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

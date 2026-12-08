@@ -12,6 +12,7 @@ class ItikafSeasonCreate(BaseModel):
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     max_capacity: Optional[int] = None
+    max_per_user: int = 3
     description: Optional[str] = None
     is_open: bool = True
 
@@ -21,6 +22,7 @@ class ItikafSeasonUpdate(BaseModel):
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     max_capacity: Optional[int] = None
+    max_per_user: Optional[int] = None
     description: Optional[str] = None
     is_open: Optional[bool] = None
 
@@ -34,6 +36,7 @@ class ItikafSeasonResponse(BaseModel):
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     max_capacity: Optional[int] = None
+    max_per_user: int = 3
     description: Optional[str] = None
     is_open: bool
     registration_count: int = 0

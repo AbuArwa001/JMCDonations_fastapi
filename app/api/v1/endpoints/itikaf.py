@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, or_, select
@@ -34,12 +35,22 @@ async def register_itikaf(request: Request, user=Depends(get_optional_current_us
     if not season_obj and form.get("season_label"):
         season_obj = (await db.execute(select(ItikafSeason).where(ItikafSeason.season_label == str(form.get("season_label")).strip()))).scalars().first()
     if season_obj:
+        if season_obj.end_date and season_obj.end_date < date.today():
+            if season_obj.is_open:
+                season_obj.is_open = False
+                await db.commit()
+            raise HTTPException(status_code=403, detail=f"Registration deadline for {season_obj.title} has passed.")
         if not season_obj.is_open:
             raise HTTPException(status_code=403, detail=f"Registration for {season_obj.title} is closed.")
         if season_obj.max_capacity:
             cur = (await db.execute(select(func.count(ItikafRegistration.id)).where(ItikafRegistration.season_label == season_obj.season_label))).scalar() or 0
             if cur >= season_obj.max_capacity:
                 raise HTTPException(status_code=400, detail=f"{season_obj.title} has reached full capacity.")
+        if user:
+            limit_u = season_obj.max_per_user or 3
+            mine = (await db.execute(select(func.count(ItikafRegistration.id)).where(ItikafRegistration.user_id == user.id, ItikafRegistration.season_label == season_obj.season_label))).scalar() or 0
+            if mine >= limit_u:
+                raise HTTPException(status_code=400, detail=f"Limit of {limit_u} applications per account reached. Ask other participants to download the Jamia Mosque app to register.")
     season = season_obj.season_label if season_obj else str(form.get("season_label") or "1447/2026").strip()
     hijri_tag = (season_obj.hijri_year if season_obj else season.split("/")[0])[:6]
     medical = str(form.get("medical_condition") or "None").strip() or "None"
