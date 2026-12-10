@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     MPESA_PASSKEY: str = ""
     MPESA_SHORTCODE: str = ""
     MPESA_CALLBACK_URL: str = "https://donations-api.jamiamosque.co.ke/api/v1/mpesa/callback/"
+    MPESA_INITIATOR_NAME: str = ""
+    MPESA_SECURITY_CREDENTIAL: str = ""
+    MPESA_B2B_RESULT_URL: str = "https://donations-api.jamiamosque.co.ke/api/v1/transfers/b2b/result"
+    MPESA_B2B_TIMEOUT_URL: str = "https://donations-api.jamiamosque.co.ke/api/v1/transfers/b2b/timeout"
 
     PAYPAL_CLIENT_ID: str = ""
     PAYPAL_SECRET: str = ""
