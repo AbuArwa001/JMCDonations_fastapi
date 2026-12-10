@@ -1,6 +1,6 @@
 from datetime import date, time, datetime
 from typing import List, Optional
-from sqlalchemy import String, Float, Boolean, Date, Time, ForeignKey, DateTime
+from sqlalchemy import String, Float, Boolean, Date, Time, ForeignKey, DateTime, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
@@ -22,6 +22,8 @@ class PrayerCalculationSettings(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     calculation_method: Mapped[str] = mapped_column(String(100), default="MUSLIM_WORLD_LEAGUE")
+    hijri_day_offset: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    hijri_rollover_at_maghrib: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 

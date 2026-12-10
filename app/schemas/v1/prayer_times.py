@@ -1,6 +1,6 @@
 from datetime import datetime, date, time
 from typing import Optional
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 class CityBase(BaseModel):
     name: str
@@ -26,11 +26,15 @@ class CityResponse(CityBase):
 class PrayerCalculationSettingsResponse(BaseModel):
     id: int
     calculation_method: str
+    hijri_day_offset: int = 0
+    hijri_rollover_at_maghrib: bool = True
     updated_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
 class PrayerCalculationSettingsUpdate(BaseModel):
-    calculation_method: str
+    calculation_method: Optional[str] = None
+    hijri_day_offset: Optional[int] = Field(default=None, ge=-3, le=3)
+    hijri_rollover_at_maghrib: Optional[bool] = None
 
 class PrayerTimeOverrideBase(BaseModel):
     city_id: int
