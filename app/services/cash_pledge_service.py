@@ -1,11 +1,10 @@
 import uuid
 from typing import Any, Dict, Optional, Union
-from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.transactions import Transaction
 from app.repositories.transaction_repo import TransactionRepository
-from app.services.donation_resolver import resolve_donation_id
+from app.services.donation_resolver import resolve_donation
 
 
 class CashPledgeInput(BaseModel):
@@ -21,9 +20,9 @@ class CashPledgeService:
         self, db: AsyncSession, payload: CashPledgeInput, user: Any = None
     ) -> Dict[str, Any]:
         raw_don = payload.donation_id or payload.donation
-        don_id, don_obj = await resolve_donation_id(db, str(raw_don) if raw_don else None)
-        if not don_id:
-            raise HTTPException(status_code=404, detail="Donation campaign not found.")
+        don_obj = await resolve_donation(db, raw_don)
+        don_id = don_obj.id
+        don_title = don_obj.title or "Jamia Mosque Donation"
 
         ref = f"CASH-{uuid.uuid4().hex[:8].upper()}"
         donor_name = (payload.donor_name or "").strip() or (
@@ -42,16 +41,18 @@ class CashPledgeService:
             account_number=phone[:100] if phone else None,
         )
         created = await TransactionRepository(db).create(tx)
+        tx_id = str(created.id)
+        amount_val = float(created.amount)
         await db.commit()
 
         return {
-            "id": str(created.id),
+            "id": tx_id,
             "transaction_reference": ref,
-            "amount": float(created.amount),
+            "amount": amount_val,
             "payment_method": "Cash",
             "payment_status": "Pending",
             "donation_id": str(don_id),
-            "donation_title": don_obj.title if don_obj else "Jamia Mosque Donation",
+            "donation_title": don_title,
             "donor_name": donor_name,
             "message": "Cash pledge recorded. Present this reference code at the Jamia Mosque Nairobi Office to complete your donation.",
         }
