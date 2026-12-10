@@ -24,6 +24,11 @@ class BankAccountUpdate(BaseModel):
     account_number: Optional[str] = None
     paybill_number: Optional[str] = None
     is_active: Optional[bool] = None
+    consumer_key: Optional[str] = None
+    consumer_secret: Optional[str] = None
+    passkey: Optional[str] = None
+    initiator_name: Optional[str] = None
+    security_credential: Optional[str] = None
 
 class BankAccountResponse(BankAccountBase):
     id: uuid.UUID
