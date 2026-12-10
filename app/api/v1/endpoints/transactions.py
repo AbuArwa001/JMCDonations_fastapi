@@ -8,6 +8,7 @@ from app.services.transaction_service import TransactionService
 from app.services.stk_service import stk_service
 from app.services.card_payment_service import card_payment_service
 from app.services.paypal_payment_service import paypal_payment_service
+from app.services.cash_pledge_service import cash_pledge_service, CashPledgeInput
 from app.schemas.v1.transactions import (
     TransactionResponse, TransactionUpdate, BulkDeleteTransactionsRequest,
     BulkDeleteTransactionsResponse, STKPushInput, PayPalInitInput,
@@ -40,6 +41,11 @@ async def verify_flutterwave_payment(payload: FlutterwaveVerifyInput, user=Depen
 async def initiate_paypal_payment(payload: PayPalInitInput, user=Depends(get_optional_current_user), db: AsyncSession = Depends(get_db)):
     return await paypal_payment_service.initiate_paypal(db, payload, user)
 
+@router.post("/initiate_cash_pledge", status_code=status.HTTP_201_CREATED)
+@router.post("/initiate-cash-pledge", status_code=status.HTTP_201_CREATED, include_in_schema=False)
+async def initiate_cash_pledge(payload: CashPledgeInput, user=Depends(get_optional_current_user), db: AsyncSession = Depends(get_db)):
+    return await cash_pledge_service.initiate_cash_pledge(db, payload, user)
+
 @router.get("/verify/{ref_or_id}", response_model=TransactionResponse)
 async def verify_receipt(ref_or_id: str, db: AsyncSession = Depends(get_db)):
     repo = TransactionRepository(db)
@@ -60,16 +66,11 @@ async def list_my_transactions(skip: int = Query(0, ge=0), limit: int = Query(50
 @router.get("/", response_model=List[TransactionResponse])
 @router.get("", response_model=List[TransactionResponse], include_in_schema=False)
 async def list_transactions(
-    skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=1000),
-    search: Optional[str] = None,
-    donation_id: Optional[uuid.UUID] = Query(None),
-    payment_status: Optional[str] = Query(None),
-    status_filter: Optional[str] = Query(None, alias="status"),
-    payment_method: Optional[str] = Query(None),
-    mine: Optional[bool] = Query(None),
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    skip: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=1000),
+    search: Optional[str] = None, donation_id: Optional[uuid.UUID] = Query(None),
+    payment_status: Optional[str] = Query(None), status_filter: Optional[str] = Query(None, alias="status"),
+    payment_method: Optional[str] = Query(None), mine: Optional[bool] = Query(None),
+    user=Depends(get_current_user), db: AsyncSession = Depends(get_db),
 ):
     uid = user.id if (mine or not user.is_admin) else None
     st = payment_status or status_filter
