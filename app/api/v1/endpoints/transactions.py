@@ -9,6 +9,7 @@ from app.services.stk_service import stk_service
 from app.services.card_payment_service import card_payment_service
 from app.services.paypal_payment_service import paypal_payment_service
 from app.services.cash_pledge_service import cash_pledge_service, CashPledgeInput
+from app.api.v1.endpoints.transaction_admin import router as admin_tx_router
 from app.schemas.v1.transactions import (
     TransactionResponse, TransactionUpdate, BulkDeleteTransactionsRequest,
     BulkDeleteTransactionsResponse, STKPushInput, PayPalInitInput,
@@ -95,3 +96,5 @@ async def get_transaction(id: uuid.UUID, user=Depends(require_permission("donati
     tx = await TransactionRepository(db).get_with_donation(id)
     if not tx: raise HTTPException(status_code=404, detail="Transaction not found")
     return tx
+
+router.include_router(admin_tx_router)
