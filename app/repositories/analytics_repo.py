@@ -67,8 +67,21 @@ class AnalyticsRepository:
                 key = str(dt)
                 trends.append({"name": dt.strftime("%d %b"), "amount": data_by_date.get(key, 0.0)})
         else:
+            monthly: Dict[str, float] = {}
             for k, v in data_by_date.items():
-                trends.append({"name": k, "amount": v})
+                ym = k[:7]
+                monthly[ym] = monthly.get(ym, 0.0) + v
+            y, m = now.year, now.month
+            months: List[tuple[int, int]] = []
+            for _ in range(12):
+                months.append((y, m))
+                m -= 1
+                if m == 0:
+                    m, y = 12, y - 1
+            for yr, mo in reversed(months):
+                key = f"{yr:04d}-{mo:02d}"
+                label = datetime(yr, mo, 1).strftime("%b %y")
+                trends.append({"name": label, "amount": round(monthly.get(key, 0.0), 2)})
         return trends
 
     async def get_category_breakdown(self) -> List[Dict[str, Any]]:
