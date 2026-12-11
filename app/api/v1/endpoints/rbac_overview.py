@@ -30,7 +30,7 @@ async def get_my_rbac_access(current_user: User = Depends(get_current_user), db:
             } if role else None,
         },
         "permissions": list(granted),
-        "is_super_admin": (WILDCARD in granted) or current_user.is_admin,
+        "is_super_admin": WILDCARD in granted,
     }
 
 @router.get("/stats")
