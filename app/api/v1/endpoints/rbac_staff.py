@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 from app.api.deps import get_db, require_permission, get_current_super_admin
 from app.repositories.user_repo import UserRepository
 from app.services.rbac_service import user_to_staff_user
+from app.services.staff_firebase_sync import ensure_firebase_user, generate_staff_reset_link
 from app.core.security import get_password_hash
 from app.models.users import User, Role
 from app.schemas.v1.rbac import StaffUser, StaffUserInput, StaffInviteResponse
@@ -72,7 +73,20 @@ async def create_or_invite_staff_user(
         await db.commit()
         await db.refresh(user)
 
+    fb_uid = ensure_firebase_user(user.email, full_name=user.full_name, password=data.password or None)
+    if fb_uid and user.firebase_uid != fb_uid:
+        user.firebase_uid = fb_uid
+        await db.commit()
+        await db.refresh(user)
+
+    reset_link = None
+    if created and not data.password:
+        try:
+            reset_link, _, _ = await generate_staff_reset_link(user.email, user.full_name, send_email=True)
+        except Exception:
+            reset_link = None
+
     if user.role_id:
         user.role = await db.get(Role, user.role_id)
 
-    return StaffInviteResponse(user=user_to_staff_user(user), created=created, firebase_synced=bool(user.firebase_uid), password_reset_link=None)
+    return StaffInviteResponse(user=user_to_staff_user(user), created=created, firebase_synced=bool(user.firebase_uid), password_reset_link=reset_link)

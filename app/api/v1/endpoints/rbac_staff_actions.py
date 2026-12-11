@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_db, get_current_super_admin
 from app.services.rbac_service import RBACService, user_to_staff_user
+from app.services.staff_firebase_sync import generate_staff_reset_link
 from app.services.user_service import get_user_response
 from app.models.users import User, Role
 from app.schemas.v1.rbac import StaffUser, StaffUserUpdateInput, AssignRoleRequest
@@ -62,8 +63,14 @@ async def generate_password_reset_link(
     user = await db.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    link = f"https://donations.jamiamosque.co.ke/reset-password?email={user.email}"
-    return {"email": user.email, "password_reset_link": link}
+    try:
+        link, fb_uid, email_sent = await generate_staff_reset_link(user.email, user.full_name, send_email=True)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Unable to generate reset link: {exc}")
+    if fb_uid and not user.firebase_uid:
+        user.firebase_uid = fb_uid
+        await db.commit()
+    return {"email": user.email, "password_reset_link": link, "email_sent": email_sent}
 
 @router.post("/users/{user_id}/role", response_model=UserResponse)
 @router.post("/users/{user_id}/role/", response_model=UserResponse)
