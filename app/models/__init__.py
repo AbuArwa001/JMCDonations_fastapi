@@ -13,3 +13,4 @@ from app.models.zakat import NisabRate
 from app.models.community import CommunityContent
 from app.models.bulletins import FridayBulletin
 from app.models.itikaf import ItikafRegistration, ItikafSeason
+from app.models.audit import AuditLog

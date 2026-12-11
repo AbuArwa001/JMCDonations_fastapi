@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.core.database import engine, Base, AsyncSessionLocal
 from app.core.exceptions import register_exception_handlers
+from app.middleware.audit_middleware import StaffAuditMiddleware
 from app.services.rbac_service import ensure_default_roles
 from app.api.v1.router import router as api_v1_router
 from app.api.v2.router import router as api_v2_router
@@ -46,6 +47,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title=settings.PROJECT_NAME, openapi_url=f"{settings.API_V1_STR}/openapi.json", description="FastAPI Architecture with V1 & V2 versioning", lifespan=lifespan)
 register_exception_handlers(app)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(StaffAuditMiddleware)
 
 if settings.CORS_ALLOWED_ORIGIN:
     app.add_middleware(
