@@ -3,7 +3,7 @@ from app.api.v1.endpoints import (
     health, auth, auth_emails, users, user_profile, rbac, saved_donations, donation_images, donations, categories,
     transactions, mpesa, paypal, accounts, transfers,
     community, bulletins, events, event_gallery, event_registrations, khutba, duas, quran,
-    prayer_times, zakat, ratings, features, analytics, itikaf, itikaf_verify, itikaf_seasons, audit_logs
+    prayer_times, prayer_times_preview, zakat, ratings, features, analytics, itikaf, itikaf_verify, itikaf_seasons, audit_logs
 )
 
 router = APIRouter()
@@ -37,6 +37,7 @@ router.include_router(khutba.router, prefix="/khutba", tags=["khutba"])
 router.include_router(duas.router, prefix="/duas", tags=["duas"])
 router.include_router(quran.router, prefix="/quran", tags=["quran"])
 router.include_router(prayer_times.router, prefix="/prayer-times", tags=["prayer_times"])
+router.include_router(prayer_times_preview.router, prefix="/prayer-times", tags=["prayer_times"])
 router.include_router(zakat.router, prefix="/zakat", tags=["zakat"])
 router.include_router(ratings.router, prefix="/ratings", tags=["ratings"])
 router.include_router(features.router, prefix="/features", tags=["core_config"])
