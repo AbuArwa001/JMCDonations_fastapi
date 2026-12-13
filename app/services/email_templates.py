@@ -3,7 +3,7 @@ from typing import Tuple
 from app.services.email_template_copy import AUTH_EMAIL_COPY
 
 _LOGO_PATH = Path(__file__).resolve().parent.parent / "assets" / "jmc_logo.png"
-_FALLBACK_LOGO_URL = "https://donations.jamiamosque.co.ke/logo.png"
+_FALLBACK_LOGO_URL = "https://portal.jamiamosque.co.ke/logo.png"
 
 
 def build_auth_email(action_type: str, action_url: str, extra_note: str = "") -> Tuple[str, str, str]:
@@ -54,7 +54,7 @@ def build_auth_email(action_type: str, action_url: str, extra_note: str = "") ->
       <div style="color:#9d7c3f;font-size:14px;font-weight:700;margin-bottom:6px;" dir="rtl">&#1580;&#1614;&#1586;&#1614;&#1575;&#1603;&#1615;&#1605;&#1615; &#1575;&#1604;&#1604;&#1614;&#1617;&#1607;&#1615; &#1582;&#1614;&#1610;&#1618;&#1585;&#1611;&#1575;</div>
       <div style="color:#475569;font-size:11.5px;font-weight:600;margin-bottom:4px;">Jamia Mosque Committee &bull; A Charitable Trust</div>
       <div style="color:#94a3b8;font-size:11px;line-height:1.5;">Jamia Plaza, Kigali Road &bull; P.O. Box 40620-00100 Nairobi, Kenya<br/>
-        <a href="https://donations.jamiamosque.co.ke" style="color:#9d7c3f;text-decoration:none;">donations.jamiamosque.co.ke</a> &bull;
+        <a href="https://portal.jamiamosque.co.ke" style="color:#9d7c3f;text-decoration:none;">portal.jamiamosque.co.ke</a> &bull;
         <a href="mailto:support@jamiamosque.co.ke" style="color:#9d7c3f;text-decoration:none;">support@jamiamosque.co.ke</a>
       </div>
     </td></tr>

@@ -8,7 +8,7 @@ from app.services.email_service import send_html_email
 from app.services.email_templates import build_auth_email
 
 logger = logging.getLogger(__name__)
-RESET_BASE_URL = "https://donations.jamiamosque.co.ke/reset-password"
+RESET_BASE_URL = "https://portal.jamiamosque.co.ke/reset-password"
 
 
 def ensure_firebase_user(

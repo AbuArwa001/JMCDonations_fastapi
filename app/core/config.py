@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM_EMAIL: str = "support@jamiamosque.co.ke"
     SMTP_FROM_NAME: str = "Jamia Mosque Committee"
-    AUTH_ACTION_BASE_URL: str = "https://donations.jamiamosque.co.ke/auth/action"
+    AUTH_ACTION_BASE_URL: str = "https://portal.jamiamosque.co.ke/auth/action"
 
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/0"
