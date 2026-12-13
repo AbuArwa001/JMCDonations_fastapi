@@ -5,7 +5,7 @@ from pathlib import Path
 from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import formataddr
+from email.utils import formataddr, formatdate, make_msgid
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -20,6 +20,10 @@ def _send_smtp_sync(to_email: str, subject: str, html_body: str, text_body: str)
     root["Subject"] = subject
     root["From"] = formataddr((settings.SMTP_FROM_NAME, settings.SMTP_FROM_EMAIL))
     root["To"] = to_email
+    root["Reply-To"] = settings.SMTP_FROM_EMAIL
+    root["Date"] = formatdate(localtime=True)
+    domain = settings.SMTP_FROM_EMAIL.split("@")[-1] if "@" in settings.SMTP_FROM_EMAIL else "jamiamosque.co.ke"
+    root["Message-ID"] = make_msgid(domain=domain)
 
     alt = MIMEMultipart("alternative")
     alt.attach(MIMEText(text_body, "plain", "utf-8"))
@@ -36,13 +40,13 @@ def _send_smtp_sync(to_email: str, subject: str, html_body: str, text_body: str)
     if settings.SMTP_PORT == 465:
         with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20) as server:
             server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-            server.sendmail(settings.SMTP_FROM_EMAIL, [to_email], root.as_string())
+            server.send_message(root, from_addr=settings.SMTP_FROM_EMAIL, to_addrs=[to_email])
     else:
         with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20) as server:
             server.ehlo()
             server.starttls()
             server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-            server.sendmail(settings.SMTP_FROM_EMAIL, [to_email], root.as_string())
+            server.send_message(root, from_addr=settings.SMTP_FROM_EMAIL, to_addrs=[to_email])
 
 
 async def send_html_email(to_email: str, subject: str, html_body: str, text_body: str) -> None:

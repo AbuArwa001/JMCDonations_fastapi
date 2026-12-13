@@ -78,7 +78,7 @@ async def cleanup_play_test_accounts(db: AsyncSession, min_age_days: int = 0) ->
     stmt = select(User).where(User.is_admin.is_(False), User.role_id.is_(None))
     if min_age_days > 0:
         cutoff = datetime.utcnow() - timedelta(days=min_age_days)
-        stmt = stmt.where(User.created_at <= cutoff)
+        stmt = stmt.where((User.ss_login.is_(None)) | (User.ss_login <= cutoff))
     candidates = list((await db.execute(stmt)).scalars().all())
     bot_ids = [u.id for u in candidates if u.email and PLAY_BOT_EMAIL_RE.match(u.email.strip())]
     return await safe_bulk_delete_members(db, bot_ids)
