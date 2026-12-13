@@ -16,6 +16,7 @@ from app.api.v2.router import router as api_v2_router
 from app.api.v1.endpoints.mpesa import mpesa_callback
 from app.workers.pending_cleanup import pending_cleanup_loop
 from app.workers.auto_close import expired_donations_loop
+from app.workers.member_cleanup import weekly_member_cleanup_loop
 import app.models  # noqa
 
 logger = logging.getLogger(__name__)
@@ -36,11 +37,13 @@ async def lifespan(app: FastAPI):
 
     cleanup_task = asyncio.create_task(pending_cleanup_loop())
     auto_close_task = asyncio.create_task(expired_donations_loop())
+    member_cleanup_task = asyncio.create_task(weekly_member_cleanup_loop())
     yield
     cleanup_task.cancel()
     auto_close_task.cancel()
+    member_cleanup_task.cancel()
     try:
-        await asyncio.gather(cleanup_task, auto_close_task, return_exceptions=True)
+        await asyncio.gather(cleanup_task, auto_close_task, member_cleanup_task, return_exceptions=True)
     except Exception:
         pass
 
