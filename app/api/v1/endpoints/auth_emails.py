@@ -44,6 +44,13 @@ async def request_email_verification(current_user: User = Depends(get_current_us
     return MessageResponse(message="Verification email sent successfully")
 
 
+@router.post("/verify-email-signup", response_model=MessageResponse)
+@router.post("/verify-email-signup/", response_model=MessageResponse, include_in_schema=False)
+async def request_signup_email_verification(payload: EmailPayload):
+    await send_verify_email_action(payload.email)
+    return MessageResponse(message="Verification email sent successfully")
+
+
 @router.post("/change-email-link", response_model=MessageResponse)
 @router.post("/change-email-link/", response_model=MessageResponse)
 async def request_email_change_link(payload: ChangeEmailPayload, current_user: User = Depends(get_current_user)):

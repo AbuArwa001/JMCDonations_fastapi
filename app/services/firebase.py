@@ -46,6 +46,15 @@ class FirebaseService:
                 user.firebase_uid = uid
         now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
         if not user:
+            provider = (decoded.get("firebase") or {}).get("sign_in_provider", "")
+            if provider == "password" and not decoded.get("email_verified", False):
+                from app.models.core_config import AppFeature
+                feat = (await db.execute(select(AppFeature).where(AppFeature.name == "require_email_verification"))).scalars().first()
+                if feat and feat.is_active:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Please verify your email address before signing in. Check your inbox for the verification link.",
+                    )
             email = email or f"{uid}@firebase.user"
             username = email.split("@")[0] if "@" in email else f"user_{uid[:8]}"
             user = User(email=email, username=username, full_name=decoded.get("name") or username,

@@ -19,6 +19,11 @@ DEFAULT_FEATURES = [
         True,
         "Show Friday Bulletin quick-access widget on the mobile app home screen",
     ),
+    (
+        "require_email_verification",
+        False,
+        "Require brand-new email/password signups to verify email before syncing (enable after v2.0.3 is live)",
+    ),
 ]
 
 
