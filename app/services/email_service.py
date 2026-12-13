@@ -6,10 +6,33 @@ from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, formatdate, make_msgid
+import httpx
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 _LOGO_PATH = Path(__file__).resolve().parent.parent / "assets" / "jmc_logo.png"
+_PORTAL_LOGO_URL = "https://portal.jamiamosque.co.ke/logo.png"
+
+
+async def _send_via_resend(to_email: str, subject: str, html_body: str, text_body: str) -> None:
+    clean_html = html_body.replace("cid:jmc_logo", _PORTAL_LOGO_URL)
+    payload = {
+        "from": f"{settings.SMTP_FROM_NAME} <{settings.SMTP_FROM_EMAIL}>",
+        "to": [to_email],
+        "reply_to": settings.SMTP_FROM_EMAIL,
+        "subject": subject,
+        "html": clean_html,
+        "text": text_body,
+    }
+    async with httpx.AsyncClient() as client:
+        resp = await client.post(
+            "https://api.resend.com/emails",
+            json=payload,
+            headers={"Authorization": f"Bearer {settings.RESEND_API_KEY.strip()}"},
+            timeout=20,
+        )
+        if resp.status_code >= 400:
+            raise RuntimeError(f"Resend API HTTP {resp.status_code}: {resp.text}")
 
 
 def _send_smtp_sync(to_email: str, subject: str, html_body: str, text_body: str) -> None:
@@ -50,5 +73,9 @@ def _send_smtp_sync(to_email: str, subject: str, html_body: str, text_body: str)
 
 
 async def send_html_email(to_email: str, subject: str, html_body: str, text_body: str) -> None:
+    if settings.RESEND_API_KEY and settings.RESEND_API_KEY.strip():
+        await _send_via_resend(to_email, subject, html_body, text_body)
+        logger.info("Sent branded email '%s' to %s via Resend", subject, to_email)
+        return
     await asyncio.to_thread(_send_smtp_sync, to_email, subject, html_body, text_body)
-    logger.info(f"Sent branded email '{subject}' to {to_email}")
+    logger.info("Sent branded email '%s' to %s via SMTP", subject, to_email)
