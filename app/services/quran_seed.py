@@ -41,9 +41,17 @@ async def migrate_reciter_columns(conn) -> None:
             logger.debug(f"Column migration skip for reciters.{col}: {e}")
 
 
+def _norm_qari(name: str) -> str:
+    n = (name or "").strip().lower()
+    for prefix in ("sheikh ", "shaykh ", "qari ", "imam "):
+        if n.startswith(prefix):
+            n = n[len(prefix):].strip()
+    return n
+
+
 async def ensure_default_quran_data(db: AsyncSession) -> QuranSettings:
     existing = list((await db.execute(select(Reciter).order_by(Reciter.sort_order.asc(), Reciter.id.asc()))).scalars().all())
-    by_name = {r.name.strip().lower(): r for r in existing}
+    by_name = {_norm_qari(r.name): r for r in existing}
 
     changed = False
     if not existing:
@@ -51,8 +59,9 @@ async def ensure_default_quran_data(db: AsyncSession) -> QuranSettings:
             db.add(Reciter(**item, is_active=True))
         changed = True
     else:
+        has_default = any(r.is_default for r in existing)
         for item in DEFAULT_QARIS:
-            match = by_name.get(item["name"].lower())
+            match = by_name.get(_norm_qari(item["name"]))
             if match:
                 if not match.server_url:
                     match.server_url = item["server_url"]
@@ -62,6 +71,12 @@ async def ensure_default_quran_data(db: AsyncSession) -> QuranSettings:
                     changed = True
                 if not match.style:
                     match.style = item["style"]
+                    changed = True
+                if not match.sort_order:
+                    match.sort_order = item["sort_order"]
+                    changed = True
+                if not has_default and item.get("is_default"):
+                    match.is_default = True
                     changed = True
 
     if changed:
