@@ -83,3 +83,11 @@ def itikaf_passport_key(season: str, full_name: str, reg_id, filename: str) -> s
 
 def itikaf_id_doc_key(season: str, full_name: str, reg_id, filename: str) -> str:
     return f"{itikaf_folder(season, full_name, reg_id)}/id_document{file_ext(filename, '.jpg')}"
+
+
+def quran_reciter_photo_key(name: str, reciter_id, filename: str) -> str:
+    return f"quran/reciters/{slugify(name, 36, 'reciter')}_{short_id(reciter_id)}/photo{file_ext(filename, '.jpg')}"
+
+
+def quran_audio_key(reciter_name: str, surah_number: int, filename: str) -> str:
+    return f"quran/audio/{slugify(reciter_name, 36, 'reciter')}/surah_{int(surah_number):03d}_{clean_filename(filename, '.mp3')}"

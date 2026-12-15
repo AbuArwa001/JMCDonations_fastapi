@@ -1,6 +1,12 @@
 import math
-from datetime import date, datetime, timedelta
-from typing import Dict, Tuple
+from datetime import date, datetime, timedelta, timezone
+from typing import Dict, Optional, Tuple
+
+try:
+    from zoneinfo import ZoneInfo
+    EAT_TZ = ZoneInfo("Africa/Nairobi")
+except Exception:
+    EAT_TZ = timezone(timedelta(hours=3))
 
 METHOD_ANGLES: Dict[str, Tuple[float, float]] = {
     "MUSLIM_WORLD_LEAGUE": (18.0, 17.0),
@@ -17,6 +23,22 @@ HIJRI_MONTHS = [
     "Jumada al-Awwal", "Jumada al-Thani", "Rajab", "Sha'ban",
     "Ramadan", "Shawwal", "Dhu al-Qi'dah", "Dhu al-Hijjah",
 ]
+
+KENYAN_DEFAULT_CITIES = [
+    ("Nairobi", -1.286389, 36.817223),
+    ("Mombasa", -4.043477, 39.668206),
+    ("Kisumu", -0.091702, 34.767956),
+    ("Nakuru", -0.303099, 36.080025),
+    ("Eldoret", 0.514277, 35.269779),
+    ("Garissa", -0.453229, 39.646099),
+    ("Lamu", -2.271694, 40.902008),
+    ("Malindi", -3.220194, 40.11689),
+]
+
+
+def now_eat() -> datetime:
+    """Return current wall-clock time in East Africa Time (Africa/Nairobi, UTC+3)."""
+    return datetime.now(EAT_TZ)
 
 
 def _d2r(d: float) -> float: return math.radians(d)
@@ -51,8 +73,29 @@ def _fmt(hours: float) -> str:
     return f"{(total_mins // 60) % 24:02d}:{total_mins % 60:02d}"
 
 
-def format_hijri(target: date, offset_days: int = 0) -> str:
-    dt = datetime(target.year, target.month, target.day, 12, 0, 0) + timedelta(days=offset_days)
+def format_hijri(
+    target: date,
+    offset_days: int = 0,
+    rollover_at_maghrib: bool = True,
+    maghrib_time: Optional[str] = None,
+    reference_now: Optional[datetime] = None,
+) -> str:
+    now = reference_now or now_eat()
+    extra_day = 0
+    if rollover_at_maghrib and target == now.date():
+        mh, mm = 18, 30
+        if maghrib_time and ":" in maghrib_time:
+            try:
+                p = maghrib_time.strip().split(":")
+                mh, mm = int(p[0]), int(p[1])
+            except Exception:
+                pass
+        if (now.hour, now.minute) >= (mh, mm):
+            extra_day = 1
+
+    dt = datetime(target.year, target.month, target.day, 12, 0, 0, tzinfo=timezone.utc) + timedelta(
+        days=offset_days + extra_day
+    )
     jd = dt.timestamp() / 86400.0 + 2440587.5
     l = int(math.floor(jd - 1948440 + 10632))
     n = int(math.floor((l - 1) / 10631))
@@ -65,8 +108,14 @@ def format_hijri(target: date, offset_days: int = 0) -> str:
     return f"{d} {HIJRI_MONTHS[max(0, min(11, m - 1))]} {y} AH"
 
 
-def calculate_prayer_times(lat: float, lng: float, target: date, method: str = "MUSLIM_WORLD_LEAGUE", tz_offset: float = 3.0) -> Dict[str, str]:
-    jd = (datetime(target.year, target.month, target.day, 12, 0, 0).timestamp() / 86400.0) + 2440587.5
+def calculate_prayer_times(
+    lat: float,
+    lng: float,
+    target: date,
+    method: str = "MUSLIM_WORLD_LEAGUE",
+    tz_offset: float = 3.0,
+) -> Dict[str, str]:
+    jd = (datetime(target.year, target.month, target.day, 12, 0, 0, tzinfo=timezone.utc).timestamp() / 86400.0) + 2440587.5
     decl, eqt = _sun_position(jd)
     dhuhr = 12.0 + tz_offset - lng / 15.0 - eqt
     fajr_ang, isha_ang = METHOD_ANGLES.get((method or "").upper(), (18.0, 17.0))

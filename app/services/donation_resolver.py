@@ -35,13 +35,10 @@ async def resolve_donation(db: AsyncSession, raw_id: Any) -> Donation:
     is_general = raw_str.lower() in ["general", "general_donation", "general-donation"]
 
     if is_zakat:
-        res = await db.execute(select(Donation).filter(Donation.title.ilike("%zakat%"), Donation.status == "Active", Donation.is_deleted == False))
-        found = res.scalars().first()
-        if not found:
-            res = await db.execute(select(Donation).filter(Donation.status == "Active", Donation.is_deleted == False))
-            found = res.scalars().first()
-        if found:
-            return found
+        from app.services.zakat_wallet_service import ensure_zakat_drive_and_config
+        zakat_drive, _ = await ensure_zakat_drive_and_config(db)
+        if zakat_drive:
+            return zakat_drive
 
     if is_general:
         res = await db.execute(select(Donation).filter(Donation.status == "Active", Donation.is_deleted == False))

@@ -11,6 +11,7 @@ from app.core.database import engine, Base, AsyncSessionLocal
 from app.core.exceptions import register_exception_handlers
 from app.middleware.audit_middleware import StaffAuditMiddleware
 from app.services.rbac_service import ensure_default_roles
+from app.services.quran_seed import migrate_reciter_columns, ensure_default_quran_data
 from app.api.v1.router import router as api_v1_router
 from app.api.v2.router import router as api_v2_router
 from app.api.v1.endpoints.mpesa import mpesa_callback
@@ -26,14 +27,16 @@ async def lifespan(app: FastAPI):
     try:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+            await migrate_reciter_columns(conn)
     except Exception as e:
         logger.warning(f"Database schema auto-creation skipped or connection error: {e}")
 
     try:
         async with AsyncSessionLocal() as session:
             await ensure_default_roles(session)
+            await ensure_default_quran_data(session)
     except Exception as e:
-        logger.warning(f"RBAC role seeding skipped: {e}")
+        logger.warning(f"RBAC/Quran seeding skipped: {e}")
 
     cleanup_task = asyncio.create_task(pending_cleanup_loop())
     auto_close_task = asyncio.create_task(expired_donations_loop())

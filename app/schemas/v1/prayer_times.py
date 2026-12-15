@@ -60,4 +60,9 @@ class DailyPrayerTimesResponse(BaseModel):
     maghrib: str
     isha: str
     hijri_date: Optional[str] = None
+    calculation_method: Optional[str] = None
+    hijri_day_offset: int = 0
+    hijri_rollover_at_maghrib: bool = True
+    server_time_eat: Optional[str] = None
+    server_clock_eat: Optional[str] = None
 
