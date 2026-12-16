@@ -62,3 +62,12 @@ class DonationService:
         resp.is_expired = is_expired
         resp.category_name = cat.category_name if cat else None
         return resp
+
+    # async def update_featured_status(self, donation_id: uuid.UUID, featured: bool) -> Donation:
+    #     donation = await self.repo.get_by_id(donation_id)
+    #     if not donation:
+    #         return None
+    #     donation.is_featured = featured
+    #     await self.db.commit()
+    #     return donation
+    

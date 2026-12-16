@@ -39,6 +39,21 @@ async def list_featured_donations(db: AsyncSession = Depends(get_db)):
     service = DonationService(db)
     return [await service.enrich_donation(d) for d in items]
 
+# @router.put("/featured/{id_or_slug}")
+# async def update_featured_donation(
+#     id_or_slug: str,
+#     current_user: User = Depends(require_permission("drives.manage")),
+#     db: AsyncSession = Depends(get_db),
+# ):
+#     repo = DonationRepository(db)
+#     service = DonationService(db)
+#     d = await repo.get_by_id_or_slug(id_or_slug)
+#     if not d:
+#         raise HTTPException(status_code=404, detail="Donation not found")
+#     d.is_featured = not d.is_featured
+#     await db.commit()
+#     return await service.enrich_donation(d)
+
 @router.post("", response_model=DonationResponse, status_code=status.HTTP_201_CREATED)
 @router.post("/", response_model=DonationResponse, status_code=status.HTTP_201_CREATED)
 async def create_donation(
@@ -67,6 +82,20 @@ async def get_donation(id_or_slug: str, db: AsyncSession = Depends(get_db)):
     return await DonationService(db).enrich_donation(d)
 
 @router.put("/{id_or_slug}", response_model=DonationResponse)
+async def update_donation(
+    id_or_slug: str, data: DonationUpdate,
+    current_user: User = Depends(require_permission("drives.manage")),
+    db: AsyncSession = Depends(get_db)
+):
+    d = await DonationRepository(db).get_by_id_or_slug(id_or_slug)
+    if not d:
+        raise HTTPException(status_code=404, detail="Donation campaign not found")
+    for field, val in data.model_dump(exclude_unset=True).items():
+        setattr(d, field, val)
+    await db.commit()
+    return await DonationService(db).enrich_donation(d)
+
+@router.patch("/{id_or_slug}", response_model=DonationResponse)
 async def update_donation(
     id_or_slug: str, data: DonationUpdate,
     current_user: User = Depends(require_permission("drives.manage")),
