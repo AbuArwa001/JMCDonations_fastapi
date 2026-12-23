@@ -1,4 +1,4 @@
-from datetime import datetime, date, time
+from datetime import datetime, date as date_type, time
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -38,7 +38,7 @@ class PrayerCalculationSettingsUpdate(BaseModel):
 
 class PrayerTimeOverrideBase(BaseModel):
     city_id: int
-    date: Optional[date] = None
+    date: Optional[date_type] = None
     prayer_name: str
     overridden_time: time
     reason: Optional[str] = None
@@ -53,7 +53,7 @@ class PrayerTimeOverrideResponse(PrayerTimeOverrideBase):
 
 class DailyPrayerTimesResponse(BaseModel):
     city: str
-    date: date
+    date: date_type
     fajr: str
     sunrise: str = "06:25"
     dhuhr: str
