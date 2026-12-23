@@ -32,6 +32,10 @@ def user_to_staff_user(user: User) -> StaffUser:
         role=role_summary,
         ss_login=user.ss_login,
         firebase_uid=user.firebase_uid,
+        is_deleted=bool(getattr(user, "is_deleted", False)),
+        deleted_at=getattr(user, "deleted_at", None),
+        deleted_email=getattr(user, "deleted_email", None),
+        deletion_reason=getattr(user, "deletion_reason", None),
     )
 
 class RBACService:

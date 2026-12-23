@@ -46,7 +46,12 @@ class User(Base):
     address: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     bio: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     default_donation_account: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
-    
+
+    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", index=True)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    deletion_reason: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    deleted_email: Mapped[Optional[str]] = mapped_column(String(254), nullable=True)
+
     payment_accounts: Mapped[List["UserPaymentAccount"]] = relationship("UserPaymentAccount", back_populates="user", cascade="all, delete-orphan")
 
 class UserPaymentAccount(Base):

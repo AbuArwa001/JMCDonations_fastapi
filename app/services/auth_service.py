@@ -17,7 +17,7 @@ class AuthService:
         user = await self.user_repo.get_by_email(identifier)
         if not user:
             user = await self.user_repo.get_by_username(identifier)
-        if not user or not verify_password(password, user.hashed_password):
+        if not user or getattr(user, "is_deleted", False) or not verify_password(password, user.hashed_password):
             return None
         return user
 

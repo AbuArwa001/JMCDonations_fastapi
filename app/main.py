@@ -12,6 +12,7 @@ from app.core.exceptions import register_exception_handlers
 from app.middleware.audit_middleware import StaffAuditMiddleware
 from app.services.rbac_service import ensure_default_roles
 from app.services.quran_seed import migrate_reciter_columns, ensure_default_quran_data
+from app.services.user_account_deletion import migrate_user_soft_delete_columns
 from app.api.v1.router import router as api_v1_router
 from app.api.v2.router import router as api_v2_router
 from app.api.v1.endpoints.mpesa import mpesa_callback
@@ -28,6 +29,7 @@ async def lifespan(app: FastAPI):
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
             await migrate_reciter_columns(conn)
+            await migrate_user_soft_delete_columns(conn)
     except Exception as e:
         logger.warning(f"Database schema auto-creation skipped or connection error: {e}")
 

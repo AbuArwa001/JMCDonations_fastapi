@@ -54,6 +54,10 @@ class StaffUser(BaseModel):
     role: Optional[RoleSummary] = None
     ss_login: Optional[datetime] = None
     firebase_uid: Optional[str] = None
+    is_deleted: bool = False
+    deleted_at: Optional[datetime] = None
+    deleted_email: Optional[str] = None
+    deletion_reason: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)
 
 class StaffUserInput(BaseModel):

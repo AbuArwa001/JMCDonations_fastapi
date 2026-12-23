@@ -39,9 +39,9 @@ class FirebaseService:
         uid, email = decoded.get("uid"), decoded.get("email")
         if not uid:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing UID")
-        user = (await db.execute(select(User).filter(User.firebase_uid == uid))).scalars().first()
+        user = (await db.execute(select(User).filter(User.firebase_uid == uid, User.is_deleted.is_(False)))).scalars().first()
         if not user and email:
-            user = (await db.execute(select(User).filter(User.email == email))).scalars().first()
+            user = (await db.execute(select(User).filter(User.email == email, User.is_deleted.is_(False)))).scalars().first()
             if user:
                 user.firebase_uid = uid
         now_utc = datetime.now(timezone.utc).replace(tzinfo=None)

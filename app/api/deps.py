@@ -38,6 +38,8 @@ async def get_current_user(token: Optional[str] = Depends(oauth2_scheme), db: As
             pass
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Could not validate credentials")
+    if getattr(user, "is_deleted", False):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This account has been deleted.")
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user")
     return user

@@ -1,9 +1,12 @@
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from typing import Optional
+from fastapi import APIRouter, Body, Depends, HTTPException, UploadFile, File
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_db, get_current_active_user
 from app.services.aws import upload_uploadfile_to_key, delete_s3_url
 from app.services.s3_paths import user_avatar_key
+from app.services.user_account_deletion import soft_delete_user_account
 from app.services.user_service import get_user_response
 from app.models.users import User, UserNotificationState
 from app.schemas.v1.users import (
@@ -12,6 +15,10 @@ from app.schemas.v1.users import (
 )
 
 router = APIRouter()
+
+
+class AccountDeleteRequest(BaseModel):
+    reason: Optional[str] = None
 
 
 @router.get("/me", response_model=UserResponse)
@@ -80,3 +87,17 @@ async def mark_notifications_read(req: NotificationStateUpdate, current_user: Us
     st.read_ids = list(set((st.read_ids or []) + req.notification_ids))
     await db.commit()
     return NotificationStateResponse(deleted_ids=st.deleted_ids, read_ids=st.read_ids)
+
+
+@router.delete("/me")
+@router.delete("/me/", include_in_schema=False)
+@router.post("/me/delete")
+@router.post("/me/delete/", include_in_schema=False)
+async def soft_delete_my_account(
+    payload: Optional[AccountDeleteRequest] = Body(default=None),
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await soft_delete_user_account(
+        db, current_user, reason=payload.reason if payload else None
+    )

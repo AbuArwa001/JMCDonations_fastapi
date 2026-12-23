@@ -10,23 +10,26 @@ class UserRepository(BaseRepository[User]):
         super().__init__(User, db)
 
     async def get_by_email(self, email: str) -> Optional[User]:
-        stmt = select(User).where(User.email == email)
+        stmt = select(User).where(User.email == email, User.is_deleted.is_(False))
         result = await self.db.execute(stmt)
         return result.scalars().first()
 
     async def get_by_username(self, username: str) -> Optional[User]:
-        stmt = select(User).where(User.username == username)
+        stmt = select(User).where(User.username == username, User.is_deleted.is_(False))
         result = await self.db.execute(stmt)
         return result.scalars().first()
 
     async def get_by_firebase_uid(self, uid: str) -> Optional[User]:
-        stmt = select(User).where(User.firebase_uid == uid)
+        stmt = select(User).where(User.firebase_uid == uid, User.is_deleted.is_(False))
         result = await self.db.execute(stmt)
         return result.scalars().first()
 
-    async def search(self, skip: int = 0, limit: int = 20, q: Optional[str] = None, is_active: Optional[bool] = None) -> Tuple[List[User], int]:
+    async def search(self, skip: int = 0, limit: int = 20, q: Optional[str] = None, is_active: Optional[bool] = None, include_deleted: bool = False) -> Tuple[List[User], int]:
         stmt = select(User)
         count_stmt = select(func.count(User.id))
+        if not include_deleted:
+            stmt = stmt.where(User.is_deleted.is_(False))
+            count_stmt = count_stmt.where(User.is_deleted.is_(False))
         if q:
             cond = or_(User.email.ilike(f"%{q}%"), User.username.ilike(f"%{q}%"), User.full_name.ilike(f"%{q}%"))
             stmt = stmt.where(cond)

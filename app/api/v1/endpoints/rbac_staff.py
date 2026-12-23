@@ -20,10 +20,13 @@ async def list_staff_users(
     scope: str = Query("staff"),
     search: Optional[str] = Query(None),
     role_id: Optional[uuid.UUID] = Query(None),
+    include_deleted: bool = Query(False),
     current_user: User = Depends(require_permission("users.manage", "roles.manage")),
     db: AsyncSession = Depends(get_db)
 ):
     stmt = select(User).options(selectinload(User.role))
+    if not include_deleted:
+        stmt = stmt.where(User.is_deleted.is_(False))
     if scope == "staff":
         stmt = stmt.where(User.is_admin.is_(True))
     if role_id:
@@ -32,7 +35,8 @@ async def list_staff_users(
         s = f"%{search.strip().lower()}%"
         stmt = stmt.where(
             func.lower(User.email).like(s) | func.lower(User.username).like(s) |
-            func.lower(User.full_name).like(s) | func.lower(User.phone_number).like(s)
+            func.lower(User.full_name).like(s) | func.lower(User.phone_number).like(s) |
+            func.lower(User.deleted_email).like(s)
         )
     users = list((await db.execute(stmt.order_by(User.full_name.asc()))).scalars().all())
     return [user_to_staff_user(u) for u in users]
