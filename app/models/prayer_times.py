@@ -38,3 +38,4 @@ class PrayerTimeOverride(Base):
     prayer_name: Mapped[str] = mapped_column(String(50))
     overridden_time: Mapped[time] = mapped_column(Time)
     reason: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    is_daily: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

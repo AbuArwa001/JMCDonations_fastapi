@@ -1,13 +1,14 @@
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import func, select
 from app.api.deps import get_db, require_permission
 from app.models.prayer_times import City, PrayerCalculationSettings, PrayerTimeOverride
 from app.schemas.v1.prayer_times import (
     CityResponse, CityCreate, CityUpdate, PrayerCalculationSettingsResponse,
     PrayerCalculationSettingsUpdate, PrayerTimeOverrideResponse, PrayerTimeOverrideCreate,
 )
+from app.services.prayer_calc import now_eat
 
 router = APIRouter()
 
@@ -82,7 +83,43 @@ async def list_overrides(db: AsyncSession = Depends(get_db)):
 @router.post("/overrides", response_model=PrayerTimeOverrideResponse, status_code=status.HTTP_201_CREATED)
 @router.post("/overrides/", response_model=PrayerTimeOverrideResponse, status_code=status.HTTP_201_CREATED, include_in_schema=False)
 async def create_override(data: PrayerTimeOverrideCreate, current_user=Depends(require_permission("prayer_times.manage")), db: AsyncSession = Depends(get_db)):
-    ov = PrayerTimeOverride(**data.model_dump())
+    prayer = data.prayer_name.strip().lower()
+    target_date = data.date or now_eat().date()
+    if data.is_daily:
+        existing = (await db.execute(
+            select(PrayerTimeOverride).where(
+                PrayerTimeOverride.city_id == data.city_id,
+                func.lower(PrayerTimeOverride.prayer_name) == prayer,
+                PrayerTimeOverride.is_daily == True,
+            )
+        )).scalars().first()
+    else:
+        existing = (await db.execute(
+            select(PrayerTimeOverride).where(
+                PrayerTimeOverride.city_id == data.city_id,
+                func.lower(PrayerTimeOverride.prayer_name) == prayer,
+                PrayerTimeOverride.date == target_date,
+                PrayerTimeOverride.is_daily == False,
+            )
+        )).scalars().first()
+
+    if existing:
+        existing.date = target_date
+        existing.overridden_time = data.overridden_time
+        existing.reason = data.reason
+        existing.is_daily = data.is_daily
+        await db.commit()
+        await db.refresh(existing)
+        return existing
+
+    ov = PrayerTimeOverride(
+        city_id=data.city_id,
+        date=target_date,
+        prayer_name=prayer,
+        overridden_time=data.overridden_time,
+        reason=data.reason,
+        is_daily=data.is_daily,
+    )
     db.add(ov)
     await db.commit()
     await db.refresh(ov)

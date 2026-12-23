@@ -1,6 +1,7 @@
 import math
 from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Optional, Tuple
+from sqlalchemy import text
 
 try:
     from zoneinfo import ZoneInfo
@@ -39,6 +40,17 @@ KENYAN_DEFAULT_CITIES = [
 def now_eat() -> datetime:
     """Return current wall-clock time in East Africa Time (Africa/Nairobi, UTC+3)."""
     return datetime.now(EAT_TZ)
+
+
+async def migrate_prayer_override_columns(conn) -> None:
+    """Add is_daily column on prayer_time_overrides safely at startup."""
+    try:
+        if conn.dialect.name == "postgresql":
+            await conn.execute(text("ALTER TABLE prayer_time_overrides ADD COLUMN IF NOT EXISTS is_daily BOOLEAN NOT NULL DEFAULT FALSE"))
+        else:
+            await conn.execute(text("ALTER TABLE prayer_time_overrides ADD COLUMN is_daily BOOLEAN NOT NULL DEFAULT FALSE"))
+    except Exception:
+        pass
 
 
 def _d2r(d: float) -> float: return math.radians(d)

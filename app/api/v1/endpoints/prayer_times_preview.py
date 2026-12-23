@@ -1,7 +1,7 @@
 from datetime import date as date_type
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
@@ -64,7 +64,12 @@ async def _compute_daily_times(
 
     times = calculate_prayer_times(city_obj.latitude, city_obj.longitude, day, method=method)
     overrides = list((await db.execute(
-        select(PrayerTimeOverride).where(PrayerTimeOverride.city_id == city_obj.id, PrayerTimeOverride.date == day)
+        select(PrayerTimeOverride)
+        .where(
+            PrayerTimeOverride.city_id == city_obj.id,
+            or_(PrayerTimeOverride.is_daily == True, PrayerTimeOverride.date == day),
+        )
+        .order_by(PrayerTimeOverride.is_daily.desc(), PrayerTimeOverride.id.asc())
     )).scalars().all())
     for ov in overrides:
         key = (ov.prayer_name or "").strip().lower()

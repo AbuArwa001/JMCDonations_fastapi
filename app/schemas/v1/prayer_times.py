@@ -38,10 +38,11 @@ class PrayerCalculationSettingsUpdate(BaseModel):
 
 class PrayerTimeOverrideBase(BaseModel):
     city_id: int
-    date: date
+    date: Optional[date] = None
     prayer_name: str
     overridden_time: time
     reason: Optional[str] = None
+    is_daily: bool = False
 
 class PrayerTimeOverrideCreate(PrayerTimeOverrideBase):
     pass
